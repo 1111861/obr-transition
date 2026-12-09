@@ -1,50 +1,9 @@
-import { loadSDK, SDK_ERROR_TEXT } from "./sdk.js";
+import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
+// 带时间戳动态导入：改完 presets.js 立刻生效，不受 GitHub Pages 10 分钟缓存影响
+const { PRESETS, AUDIO_PRESETS, findPreset } = await import(
+  `./presets.js?v=${Date.now()}`
+);
 import { listAutomations, switchToPhase } from "./phases.js";
-
-// 多 CDN 兜底；全失败就在面板顶部显示原因，而不是静默失效
-const OBR = await loadSDK();
-const BUILD = "1210-B";
-if (!OBR) {
-  const box = document.createElement("div");
-  box.style.cssText =
-    "padding:12px 14px;margin:0 0 10px;border:1px solid rgba(255,120,120,.5);border-radius:8px;color:#ff9c9c;font-size:12px;line-height:1.7";
-  box.textContent = SDK_ERROR_TEXT;
-  document.body.prepend(box);
-  throw new Error("SDK unavailable");
-}
-
-/** 把运行期错误显示在面板顶部，避免"点了没反应但不报错" */
-function showError(message) {
-  let box = document.getElementById("__err");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "__err";
-    box.style.cssText =
-      "padding:10px 12px;margin:0 0 10px;border:1px solid rgba(255,120,120,.5);border-radius:8px;color:#ff9c9c;font-size:12px;line-height:1.6;white-space:pre-wrap";
-    document.body.prepend(box);
-  }
-  box.textContent = `出错：${message}`;
-}
-
-window.addEventListener("error", (event) => showError(event.message || "未知错误"));
-window.addEventListener("unhandledrejection", (event) => {
-  showError(String((event.reason && event.reason.message) || event.reason));
-});
-
-// 带时间戳动态导入：改完 presets.js 立刻生效，不受 GitHub Pages 10 分钟缓存影响。
-// 用 try/catch 包住：预设文件有语法错时，面板其它功能仍然可用。
-let PRESETS = [];
-let AUDIO_PRESETS = [];
-let findPreset = () => null;
-try {
-  const mod = await import(`./presets.js?v=${Date.now()}`);
-  PRESETS = mod.PRESETS || [];
-  AUDIO_PRESETS = mod.AUDIO_PRESETS || [];
-  findPreset = mod.findPreset || (() => null);
-} catch (error) {
-  console.error("[transition] presets.js 加载失败：", error);
-  showError(`预设加载失败：${(error && error.message) || error}`);
-}
 
 /**
  * 转场 · 控制面板
@@ -58,10 +17,11 @@ const MODAL_ID = "com.transition/modal";
 const BASE = "/obr-transition/";
 
 /**
- * 预设时长统一由 presets.js 的 DURATION_OVERRIDE 控制（单一入口）：
- *   0     → 各预设使用自己写的 duration
- *   1100  → 全部统一 1.1 秒
+ * 所有预设统一使用的时长（毫秒）。
+ * 改这一个数就能调全部预设；设 0 则回落到各预设自己写的 duration。
+ * 放在代码里而不是 presets.js，省得每次改文件 + 提交 + 等缓存。
  */
+const PRESET_DURATION_OVERRIDE = 0;
 
 const els = {
   types: [...document.querySelectorAll("button.type")],
@@ -130,8 +90,6 @@ function buildUrl(trigger) {
   if (trigger.text) params.set("text", String(trigger.text));
   if (trigger.image) params.set("image", String(trigger.image));
   if (trigger.preset) params.set("preset", String(trigger.preset));
-  if (trigger.bg) params.set("bg", String(trigger.bg));
-  if (trigger.lc) params.set("lc", String(trigger.lc));
   if (trigger.id) params.set("token", String(trigger.id));
   if (trigger.sound && trigger.sound !== "none") params.set("sound", String(trigger.sound));
   if (typeof trigger.volume === "number") params.set("volume", String(trigger.volume));
@@ -179,18 +137,13 @@ async function openModal(url, token) {
 }
 
 function currentTrigger(extra = {}) {
-  const preset = findPreset(presetId);
-  const imageUrl = els.image.value.trim();
   const trigger = {
     id: makeId(),
     type,
     color,
     text: els.text.value.trim(),
-    image: imageUrl,
+    image: els.image.value.trim(),
     preset: presetId,
-    // 背景直接随触发传过去：转场页不必再加载 presets.js，首帧不再等网络
-    bg: imageUrl ? "" : (preset && preset.background) || "",
-    lc: (preset && preset.label) || "#ffffff",
     sound: effectiveSound(),
     volume,
     audience,
@@ -227,12 +180,8 @@ async function play() {
 
   try {
     await OBR.room.setMetadata({ [TRIGGER_KEY]: currentTrigger() });
-    notify(
-      audience === "players" ? "已广播（仅玩家）" : "已广播（所有人）",
-      "SUCCESS"
-    );
   } catch (error) {
-    notify(`广播失败：${(error && error.message) || error}`, "ERROR");
+    notify("广播失败（可能没有权限）", "ERROR");
   }
 }
 
@@ -307,10 +256,9 @@ function renderAudience() {
 }
 
 function renderStatus() {
-  const base = isGm
+  els.status.textContent = isGm
     ? "GM · 广播会对房间里的人生效；「仅玩家」时你自己不会看到画面"
     : "玩家 · 只能本地预览，不能广播";
-  els.status.textContent = `${base} · build ${BUILD}`;
 }
 
 let automationsCache = [];
@@ -447,8 +395,8 @@ function applyPreset(id) {
   const preset = findPreset(presetId);
   if (!preset) return;
   type = preset.type;
-  duration = preset.duration; // 已在 presets.js 里套用 DURATION_OVERRIDE
-  durationTouched = false; // 换预设时回到预设自己的时长
+  duration = PRESET_DURATION_OVERRIDE || preset.duration;
+  durationTouched = false; // 换预设时回到"用统一时长"
   color = preset.color;
   els.duration.value = String(duration);
   els.color.value = color;

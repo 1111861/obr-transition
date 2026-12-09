@@ -318,9 +318,6 @@
 
     <p id="status" class="status">—</p>
 
-    <!-- 带时间戳动态加载：改完 action.js 下次打开面板就生效，不受 10 分钟缓存影响 -->
-    <script type="module">
-      import(`./action.js?v=${Date.now()}`);
-    </script>
+    <script type="module" src="./action.js"></script>
   </body>
 </html>
