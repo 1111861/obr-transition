@@ -3,6 +3,7 @@ import { listAutomations, switchToPhase } from "./phases.js";
 
 // 多 CDN 兜底；全失败就在面板顶部显示原因，而不是静默失效
 const OBR = await loadSDK();
+const BUILD = "1210-B";
 if (!OBR) {
   const box = document.createElement("div");
   box.style.cssText =
@@ -11,7 +12,24 @@ if (!OBR) {
   document.body.prepend(box);
   throw new Error("SDK unavailable");
 }
-import { listAutomations, switchToPhase } from "./phases.js";
+
+/** 把运行期错误显示在面板顶部，避免"点了没反应但不报错" */
+function showError(message) {
+  let box = document.getElementById("__err");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "__err";
+    box.style.cssText =
+      "padding:10px 12px;margin:0 0 10px;border:1px solid rgba(255,120,120,.5);border-radius:8px;color:#ff9c9c;font-size:12px;line-height:1.6;white-space:pre-wrap";
+    document.body.prepend(box);
+  }
+  box.textContent = `出错：${message}`;
+}
+
+window.addEventListener("error", (event) => showError(event.message || "未知错误"));
+window.addEventListener("unhandledrejection", (event) => {
+  showError(String((event.reason && event.reason.message) || event.reason));
+});
 
 // 带时间戳动态导入：改完 presets.js 立刻生效，不受 GitHub Pages 10 分钟缓存影响。
 // 用 try/catch 包住：预设文件有语法错时，面板其它功能仍然可用。
@@ -25,6 +43,7 @@ try {
   findPreset = mod.findPreset || (() => null);
 } catch (error) {
   console.error("[transition] presets.js 加载失败：", error);
+  showError(`预设加载失败：${(error && error.message) || error}`);
 }
 
 /**
@@ -284,9 +303,10 @@ function renderAudience() {
 }
 
 function renderStatus() {
-  els.status.textContent = isGm
+  const base = isGm
     ? "GM · 广播会对房间里的人生效；「仅玩家」时你自己不会看到画面"
     : "玩家 · 只能本地预览，不能广播";
+  els.status.textContent = `${base} · build ${BUILD}`;
 }
 
 let automationsCache = [];
