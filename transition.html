@@ -212,7 +212,7 @@
       // 预热绘制：让遮罩以 1% 不透明度先画若干帧。
       // decode() 只保证解码完成，不代表已经光栅化；这一步把 GIF 真正画出来，
       // 正式淡入时就不会卡第一帧了（1% 肉眼几乎看不见）。
-      const PREWARM_FRAMES = 5; // ← 预热帧数（每帧 = 两个 rAF，约 32ms）
+      const PREWARM_FRAMES = 8; // ← 预热帧数（每帧 = 两个 rAF，约 32ms）
       if (hasImage && startsInvisible) {
         veil.style.opacity = "0.01";
         for (let i = 0; i < PREWARM_FRAMES; i += 1) {
