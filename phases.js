@@ -8,7 +8,7 @@ function requireSDK() {
 }
 
 /**
- * �?Phases Automated 插件联动
+ * 与 Phases Automated 插件联动
  * ------------------------------------------------------------
  * 它的数据布局（读自其源码）：
  *   场景元数据[`<pluginId>/automations`] = Automation[]
@@ -16,7 +16,8 @@ function requireSDK() {
  *   token 元数据[`<pluginId>/automationId`] = automation.id
  *   token 元数据[`<pluginId>/phase{N}`]    = PhaseData
  *
- * 我们不硬编码 pluginId，而是从场景元数据里找�?`/automations` 结尾的键反推�? * 这样对方改前缀也不会失效�? */
+ * 不硬编码 pluginId：从场景元数据里找以 `/automations` 结尾的键反推前缀。
+ */
 
 const AUTOMATIONS_SUFFIX = "/automations";
 
@@ -25,10 +26,14 @@ function readAutomationsMetadata(sceneMetadata) {
   const key = Object.keys(metadata).find((name) => name.endsWith(AUTOMATIONS_SUFFIX));
   if (!key) return null;
   const automations = Array.isArray(metadata[key]) ? metadata[key] : [];
-  return { key, pluginId: key.slice(0, -AUTOMATIONS_SUFFIX.length), automations };
+  return {
+    key,
+    pluginId: key.slice(0, -AUTOMATIONS_SUFFIX.length),
+    automations,
+  };
 }
 
-/** 读取当前场景里的自动化列�?*/
+/** 读取当前场景里的自动化列表 */
 export async function listAutomations() {
   try {
     const found = readAutomationsMetadata(await requireSDK().scene.getMetadata());
@@ -56,8 +61,9 @@ function isImageItem(item) {
 }
 
 /**
- * 把单�?token 切到目标阶段：先补齐该阶段的存档（缺失字段用当前状态填充），再套用�? * 语义�?Phases Automated 自己�?setPhaseData(..., preventOverwrite = true) 一致：
- * 已经有值的字段不会被覆盖，也不会删除已有字段�? */
+ * 把单个 token 切到目标阶段：先补齐该阶段的存档（缺失字段用当前状态填充），再套用。
+ * 已有字段不覆盖、不删除（与 Phases Automated 的 preventOverwrite 语义一致）。
+ */
 function applyPhase(item, automation, pluginId, phase) {
   const stored = readPhase(item, pluginId, phase);
   const properties = Array.isArray(automation.properties) ? automation.properties : [];
@@ -65,7 +71,9 @@ function applyPhase(item, automation, pluginId, phase) {
   let changed = false;
 
   const fill = (name, key, current) => {
-    if (!properties.includes(name)) return; // 不涉及的属性完全不�?    if (next[key] !== undefined) return; // 已有存档：保留原�?    next[key] = current();
+    if (!properties.includes(name)) return;
+    if (next[key] !== undefined) return;
+    next[key] = current();
     changed = true;
   };
 
@@ -83,16 +91,18 @@ function applyPhase(item, automation, pluginId, phase) {
     if (typeof stored.imageUrl === "string") {
       next.imageUrl = stored.imageUrl;
     } else {
-      next.imageData = isImageItem(item) ? { content: item.image, grid: item.grid } : null;
+      next.imageData = isImageItem(item)
+        ? { content: item.image, grid: item.grid }
+        : null;
     }
     changed = true;
   }
 
-  // 只有真的补了字段才写回，避免无意义地触碰元数�?  if (changed || Object.keys(stored).length === 0) {
+  if (changed || Object.keys(stored).length === 0) {
     item.metadata[phaseKey(pluginId, phase)] = next;
   }
 
-  // 套用该阶段存�?  if (next.position) item.position = next.position;
+  if (next.position) item.position = next.position;
   if (next.scale) item.scale = next.scale;
   if (typeof next.rotation === "number") item.rotation = next.rotation;
   if (typeof next.visible === "boolean") item.visible = next.visible;
@@ -107,11 +117,15 @@ function applyPhase(item, automation, pluginId, phase) {
 }
 
 /**
- * 切换到指定阶段。返�?{ phase, changed }�? * 只应�?GM 端调用一次（不要每个客户端都切）�? */
+ * 切换到指定阶段。返回 { phase, changed }。
+ * 只应由 GM 端调用一次（不要每个客户端都切）。
+ */
 export async function switchToPhase(automationId, phase) {
-  const found = readAutomationsMetadata(await requireSDK().scene.getMetadata());
+  const sdk = requireSDK();
+
+  const found = readAutomationsMetadata(await sdk.scene.getMetadata());
   if (!found) {
-    throw new Error("没找�?Phases Automated 的数据——场景里可能还没有创建过自动�?);
+    throw new Error("没找到 Phases Automated 的数据——场景里可能还没有创建过自动化");
   }
 
   const automations = [...found.automations];
@@ -123,16 +137,20 @@ export async function switchToPhase(automationId, phase) {
   const target = Math.max(1, Math.min(total, Math.round(Number(phase)) || 1));
 
   const idKey = `${found.pluginId}/automationId`;
-  const items = await requireSDK().scene.items.getItems();
+  const items = await sdk.scene.items.getItems();
   const ids = items
     .filter((item) => item?.metadata?.[idKey] === automation.id)
     .map((item) => item.id);
 
-  // �?先更新自动化指针，再�?token�?  //    顺序反过来的话，Phases Automated 会有一小段时间仍认�?当前是旧阶段"�?  //    从而把新画面记进旧阶段的存档——这就是"存档被覆�?的根源�?  automations[index] = { ...automation, currentPhase: target };
-  await requireSDK().scene.setMetadata({ [found.key]: automations });
+  // ① 先更新自动化指针，再动 token。
+  //    顺序反过来的话，Phases Automated 会有一小段时间仍认为"当前是旧阶段"，
+  //    把新画面记进旧阶段的存档（"存档被覆盖"的根源）。
+  automations[index] = { ...automation, currentPhase: target };
+  await sdk.scene.setMetadata({ [found.key]: automations });
 
-  // �?再套用目标阶段的数据（只补缺失字段，已有的不覆盖、不删除�?  if (ids.length > 0) {
-    await requireSDK().scene.items.updateItems(ids, (drafts) => {
+  // ② 再套用目标阶段的数据（只补缺失字段，已有的不覆盖、不删除）
+  if (ids.length > 0) {
+    await sdk.scene.items.updateItems(ids, (drafts) => {
       for (const item of drafts) {
         applyPhase(item, automation, found.pluginId, target);
       }
