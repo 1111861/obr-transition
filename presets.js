@@ -18,9 +18,9 @@
 export const PRESETS = [
   {
     id: "art1",
-    name: "转场图 1",
+    name: "不幸「欢迎来到极端贫困的世界」",
     type: "fade",
-    duration: 1600,
+    duration: 2300,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -29,9 +29,9 @@ export const PRESETS = [
   },
   {
     id: "art2",
-    name: "转场图 2",
+    name: "贫符「Mischance Scatter」",
     type: "fade",
-    duration: 1600,
+    duration: 1800,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -40,9 +40,9 @@ export const PRESETS = [
   },
   {
     id: "art3",
-    name: "转场图 3",
+    name: "「最凶最恶的极贫不幸神」",
     type: "fade",
-    duration: 1600,
+    duration: 2500,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -51,13 +51,24 @@ export const PRESETS = [
   },
   {
     id: "art4",
-    name: "转场图 4",
+    name: "「凭座的忧郁」",
     type: "fade",
     duration: 1600,
     color: "#000000",
     label: "#ffffff",
     background:
       '#000 url("https://pic1.imgdb.cn/i/035BqkLcXaTlKT5yIcLnDE.gif") center / cover no-repeat',
+    text: "",
+  },
+  {
+    id: "art5",
+    name: "财祸「Pluck Pigeon」",
+    type: "fade",
+    duration: 1800,
+    color: "#000000",
+    label: "#ffffff",
+    background:
+      '#000 url("https://pic1.imgdb.cn/i/035BqkMjYKyMB3C9rZvMnd.gif") center / cover no-repeat',
     text: "",
   },
   {
