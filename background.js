@@ -1,4 +1,11 @@
-import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
+import { loadSDK } from "./sdk.js";
+
+// 多 CDN 兜底；全都加载不到就不启动后台（不影响其它功能）
+const OBR = await loadSDK();
+if (!OBR) {
+  console.warn("[transition] SDK 不可用，后台未启动");
+  throw new Error("SDK unavailable");
+}
 
 /**
  * 转场 · 后台

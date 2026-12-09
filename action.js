@@ -1,4 +1,16 @@
-import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
+import { loadSDK, SDK_ERROR_TEXT } from "./sdk.js";
+import { listAutomations, switchToPhase } from "./phases.js";
+
+// 多 CDN 兜底；全失败就在面板顶部显示原因，而不是静默失效
+const OBR = await loadSDK();
+if (!OBR) {
+  const box = document.createElement("div");
+  box.style.cssText =
+    "padding:12px 14px;margin:0 0 10px;border:1px solid rgba(255,120,120,.5);border-radius:8px;color:#ff9c9c;font-size:12px;line-height:1.7";
+  box.textContent = SDK_ERROR_TEXT;
+  document.body.prepend(box);
+  throw new Error("SDK unavailable");
+}
 import { listAutomations, switchToPhase } from "./phases.js";
 
 // 带时间戳动态导入：改完 presets.js 立刻生效，不受 GitHub Pages 10 分钟缓存影响。

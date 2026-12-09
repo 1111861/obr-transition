@@ -257,10 +257,24 @@
         }
 
         try {
-          const sdk =
-            OBR ||
-            (await import("https://esm.sh/@owlbear-rodeo/sdk@3.1.0")).default;
-          await sdk.modal.close(modalId);
+          const sources = [
+            "https://esm.sh/@owlbear-rodeo/sdk@3.1.0",
+            "https://esm.run/@owlbear-rodeo/sdk@3.1.0",
+            "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm",
+          ];
+          let sdk = OBR;
+          if (!sdk) {
+            for (const url of sources) {
+              try {
+                const mod = await import(url);
+                sdk = mod.default;
+                if (sdk) break;
+              } catch (error) {
+                /* 换下一个源 */
+              }
+            }
+          }
+          await sdk?.modal.close(modalId);
         } catch (error) {
           /* 关不掉也无所谓，下一次播放会先 close */
         }
