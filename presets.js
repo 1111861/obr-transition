@@ -16,7 +16,7 @@
  */
 
 /** 全局统一时长（毫秒）。设为 0 则各预设用自己写的 duration。 */
-const DURATION_OVERRIDE = 1100;
+const DURATION_OVERRIDE = 0;
 
 const RAW_PRESETS = [
   {
@@ -34,7 +34,7 @@ const RAW_PRESETS = [
     id: "art2",
     name: "不幸「欢迎来到极端贫困的世界」",
     type: "fade",
-    duration: 1200,
+    duration: 1500,
     color: "#000000",
     label: "#ffffff",
     background:
