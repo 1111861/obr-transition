@@ -1,1 +1,83 @@
-# obr-transition
+# 转场效果 Transition —— 枭熊（Owlbear Rodeo 2.0）扩展
+
+GM 一键向**所有玩家**播放全屏转场：黑场淡入、白闪、圆形收拢、卷帘，可加中途文字（比如「第二章」）。
+
+---
+
+## 一、文件说明
+
+| 文件 | 作用 |
+| --- | --- |
+| `manifest.json` | 扩展清单，也是安装链接指向的文件 |
+| `background.html` / `background.js` | 常驻后台：监听房间元数据里的播放指令，为**本客户端**打开全屏转场 |
+| `action.html` / `action.js` | GM 控制面板：选效果、时长、颜色、文字，播放或本地预览 |
+| `transition.html` | 转场动画页，全屏 modal 的内容，纯 CSS 动画 |
+| `icon.svg` | 图标 |
+
+---
+
+## 二、部署（注意路径前缀！）
+
+GitHub Pages **项目站**的地址带着仓库名，比如仓库叫 `obr-transition`，那么：
+
+- 安装链接：`https://<用户名>.github.io/obr-transition/manifest.json`
+- 清单里的路径必须带这个前缀：`/obr-transition/action.html`、`/obr-transition/background.html`、`/obr-transition/icon.svg`
+
+> **为什么**：枭熊不会把清单里的相对路径按清单地址解析，而是直接接在**域名后面**。写成 `action.html` 会被拼成 `https://用户名.github.ioaction.html`，浏览器报“找不到服务器 IP 地址”。
+>
+> 如果是部署在**域名根目录**（Netlify、Cloudflare Pages，或仓库名恰好是 `<用户名>.github.io`），把清单里的 `/obr-transition/` 前缀全部删掉即可。
+
+GitHub Pages 开启方式：仓库 **Settings → Pages → Deploy from a branch → main / (root) → Save**，等 1–2 分钟。
+
+---
+
+## 三、安装
+
+1. 浏览器打开 `https://<用户名>.github.io/obr-transition/manifest.json`，确认返回 JSON
+2. 枭熊房间 → 左下 **Extras → Extensions → Add** → 粘贴该地址
+3. 在扩展列表里打开开关，左上角出现「转场」图标
+
+> 装了新版本后如果界面没变，按 **F12 → Network → 勾 Disable cache → Ctrl+Shift+R**（GitHub Pages 有 10 分钟浏览器缓存）。
+
+---
+
+## 四、使用
+
+1. 点左上角「转场」图标打开面板
+2. 选效果：**黑场淡入 / 白闪 / 圆形收拢 / 卷帘**
+3. 调时长（0.4–3.0 秒）、颜色，可选填中途文字
+4. **播放给所有人**：房间里每个玩家都会看到
+5. **仅自己预览**：只在自己屏幕上播一遍，用来确认效果
+
+只有 GM 能广播；玩家打开面板只会看到「仅自己预览」。
+
+---
+
+## 五、原理
+
+- 触发：GM 往 **房间元数据**（`OBR.room.setMetadata`）写一条 `{ id, type, duration, color, text, at }`
+- 接收：所有客户端的后台脚本通过 `OBR.room.onMetadataChange` 收到，各自 `OBR.modal.open({ fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true })`
+- 播放：`transition.html` 用 CSS keyframes 跑动画，**GPU 渲染，60 帧**，播完自己 `OBR.modal.close`
+- 好处：完全不碰场景物件，不走 `updateItems` 那条每秒十几次的同步通道，所以不会出现“转一下停一下”的问题
+
+---
+
+## 六、注意事项
+
+- **所有玩家都要在房间里**，并且这个扩展在房间中处于启用状态（扩展是按房间启用的）
+- 幂等保护：同一条触发只会播一次；超过 15 秒的旧触发不会在加入房间时重播
+- 转场期间玩家仍可点击（`disablePointerEvents: true`），如果要“锁住操作”，配合 `Short Rest!` 之类的扩展
+- 转场页 `transition.html` 需要能联网加载 SDK（`esm.sh`）；加载失败也不影响动画播放，只是收尾靠兜底定时器
+- 时长上限 6 秒（代码里夹紧了，防止误操作锁屏太久）
+
+---
+
+## 七、自定义
+
+| 想改什么 | 改哪里 |
+| --- | --- |
+| 加一种转场 | `transition.html` 里加一段 `@keyframes`，再在 `known` 数组里加名字；`action.html` 里加一个 `<button class="type" data-type="xxx">` |
+| 时长范围 | `action.html` 的 `<input id="duration" min max step>` |
+| 默认时长/颜色 | 同上，改 `value` |
+| 文字样式 | `transition.html` 里 `#label` 的 `font-size` / `letter-spacing` |
+| 触发键名 | 两个 js 里的 `TRIGGER_KEY`（必须一致） |

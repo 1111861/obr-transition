@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>转场</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        pointer-events: none;
+      }
+
+      #veil {
+        position: fixed;
+        inset: 0;
+        background: var(--c, #000);
+        opacity: 0;
+        will-change: opacity, transform, clip-path;
+      }
+
+      #label {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 6vw;
+        color: #fff;
+        font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", serif;
+        font-size: clamp(22px, 4.2vw, 56px);
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        text-shadow: 0 4px 30px rgba(0, 0, 0, 0.65);
+        opacity: 0;
+        will-change: opacity;
+      }
+
+      /* 黑场：淡入 → 停留 → 淡出 */
+      @keyframes fade {
+        0% {
+          opacity: 0;
+        }
+        35% {
+          opacity: 1;
+        }
+        65% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+
+      /* 白闪：快速过一下 */
+      @keyframes flash {
+        0% {
+          opacity: 0;
+        }
+        12% {
+          opacity: 1;
+        }
+        38% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+
+      /* 圆形收拢：从边缘收到中心，再放开 */
+      @keyframes iris {
+        0% {
+          opacity: 1;
+          clip-path: circle(150% at 50% 50%);
+        }
+        40% {
+          opacity: 1;
+          clip-path: circle(0% at 50% 50%);
+        }
+        60% {
+          opacity: 1;
+          clip-path: circle(0% at 50% 50%);
+        }
+        100% {
+          opacity: 1;
+          clip-path: circle(150% at 50% 50%);
+        }
+      }
+
+      /* 卷帘：从左侧推入，停留，再从右侧推出 */
+      @keyframes wipe {
+        0% {
+          opacity: 1;
+          transform: translateX(-101%);
+        }
+        40% {
+          opacity: 1;
+          transform: translateX(0);
+        }
+        60% {
+          opacity: 1;
+          transform: translateX(0);
+        }
+        100% {
+          opacity: 1;
+          transform: translateX(101%);
+        }
+      }
+
+      /* 文字：在遮罩停留期间显现 */
+      @keyframes label {
+        0%,
+        30% {
+          opacity: 0;
+        }
+        45%,
+        60% {
+          opacity: 1;
+        }
+        75%,
+        100% {
+          opacity: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="veil"></div>
+    <div id="label"></div>
+
+    <script type="module">
+      const params = new URLSearchParams(location.search);
+      const type = params.get("type") || "fade";
+      const duration = Math.max(300, Math.min(6000, Number(params.get("duration")) || 1200));
+      const color = params.get("color") || (type === "flash" ? "#ffffff" : "#000000");
+      const text = params.get("text") || "";
+      const modalId = params.get("id") || "com.transition/modal";
+
+      const veil = document.getElementById("veil");
+      const label = document.getElementById("label");
+
+      document.documentElement.style.setProperty("--c", color);
+
+      const known = ["fade", "flash", "iris", "wipe"];
+      const animation = known.includes(type) ? type : "fade";
+
+      veil.style.animation = `${animation} ${duration}ms ease-in-out forwards`;
+
+      if (text) {
+        label.textContent = text;
+        label.style.animation = `label ${duration}ms ease-in-out forwards`;
+      }
+
+      let closed = false;
+      let OBR = null;
+
+      try {
+        OBR = (await import("https://esm.sh/@owlbear-rodeo/sdk@3.1.0")).default;
+      } catch (error) {
+        OBR = null;
+      }
+
+      function finish() {
+        if (closed) return;
+        closed = true;
+        try {
+          OBR?.modal.close(modalId);
+        } catch (error) {
+          /* 关不掉也无所谓，下一次播放会先 close */
+        }
+      }
+
+      veil.addEventListener("animationend", finish);
+      // 兜底：动画事件没触发（比如标签页被挂起）也要收起遮罩
+      setTimeout(finish, duration + 1500);
+    </script>
+  </body>
+</html>

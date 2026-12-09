@@ -1,0 +1,16 @@
+{
+  "name": "转场效果 Transition",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "author": "you",
+  "description": "GM 一键向所有玩家播放全屏转场：黑场淡入淡出、白闪、圆形收拢、卷帘。",
+  "icon": "/obr-transition/icon.svg",
+  "action": {
+    "title": "转场",
+    "icon": "/obr-transition/icon.svg",
+    "popover": "/obr-transition/action.html",
+    "width": 320,
+    "height": 460
+  },
+  "background_url": "/obr-transition/background.html"
+}

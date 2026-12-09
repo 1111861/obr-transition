@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>转场</title>
+    <style>
+      :root {
+        --bg: #1f2124;
+        --fg: #eceff1;
+        --fg-dim: #9aa0a6;
+        --line: rgba(255, 255, 255, 0.12);
+        --primary: #bb86fc;
+        --primary-fg: #101114;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+        font-size: 13px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      h1 .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--primary);
+      }
+
+      .hint {
+        margin: 0;
+        color: var(--fg-dim);
+        font-size: 12px;
+        line-height: 1.55;
+      }
+
+      .types {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      button {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--fg);
+        border-radius: 8px;
+        padding: 10px;
+        font-size: 13px;
+        font-family: inherit;
+        cursor: pointer;
+        transition: background 0.12s ease, border-color 0.12s ease;
+      }
+
+      button:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      button.type.active {
+        border-color: var(--primary);
+        background: rgba(187, 134, 252, 0.18);
+        color: var(--fg);
+      }
+
+      button.play {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: var(--primary-fg);
+        font-weight: 600;
+        padding: 11px;
+      }
+
+      button.play:hover:not(:disabled) {
+        filter: brightness(1.08);
+      }
+
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .row label {
+        color: var(--fg-dim);
+        white-space: nowrap;
+      }
+
+      input[type="range"] {
+        flex: 1;
+        min-width: 0;
+        accent-color: var(--primary);
+      }
+
+      input[type="text"] {
+        flex: 1;
+        min-width: 0;
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        color: var(--fg);
+        padding: 7px 9px;
+        font-family: inherit;
+        font-size: 13px;
+      }
+
+      input[type="color"] {
+        width: 34px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: transparent;
+      }
+
+      output {
+        min-width: 58px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--fg);
+      }
+
+      .status {
+        margin: auto 0 0;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+        color: var(--fg-dim);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <h1><span class="dot"></span>转场</h1>
+    <p class="hint">选一个效果，点「播放给所有人」——房间里每个玩家都会看到全屏转场。</p>
+
+    <div class="types">
+      <button class="type active" data-type="fade">黑场淡入</button>
+      <button class="type" data-type="flash">白闪</button>
+      <button class="type" data-type="iris">圆形收拢</button>
+      <button class="type" data-type="wipe">卷帘</button>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label for="duration">时长</label>
+        <input id="duration" type="range" min="400" max="3000" step="100" value="1200" />
+        <output id="durationOut">1.2s</output>
+      </div>
+      <div class="row">
+        <label for="color">颜色</label>
+        <input id="color" type="color" value="#000000" />
+        <input id="text" type="text" placeholder="可选：转场中间的文字，如「第二章」" />
+      </div>
+    </div>
+
+    <button id="play" class="play">播放给所有人</button>
+    <button id="preview">仅自己预览</button>
+
+    <p id="status" class="status">—</p>
+
+    <script type="module" src="./action.js"></script>
+  </body>
+</html>
