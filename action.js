@@ -1,9 +1,19 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
-// 带时间戳动态导入：改完 presets.js 立刻生效，不受 GitHub Pages 10 分钟缓存影响
-const { PRESETS, AUDIO_PRESETS, findPreset } = await import(
-  `./presets.js?v=${Date.now()}`
-);
 import { listAutomations, switchToPhase } from "./phases.js";
+
+// 带时间戳动态导入：改完 presets.js 立刻生效，不受 GitHub Pages 10 分钟缓存影响。
+// 用 try/catch 包住：预设文件有语法错时，面板其它功能仍然可用。
+let PRESETS = [];
+let AUDIO_PRESETS = [];
+let findPreset = () => null;
+try {
+  const mod = await import(`./presets.js?v=${Date.now()}`);
+  PRESETS = mod.PRESETS || [];
+  AUDIO_PRESETS = mod.AUDIO_PRESETS || [];
+  findPreset = mod.findPreset || (() => null);
+} catch (error) {
+  console.error("[transition] presets.js 加载失败：", error);
+}
 
 /**
  * 转场 · 控制面板

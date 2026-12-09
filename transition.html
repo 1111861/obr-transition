@@ -219,20 +219,26 @@
           OBR = null;
         });
 
-      await waitForBackground();
+      try {
+        await waitForBackground();
 
-      // 预热绘制：让遮罩以 1% 不透明度先画两帧。
-      // decode() 只保证解码完成，不代表已经光栅化；这一步把 GIF 真正画出来，
-      // 正式淡入时就不会卡第一帧了（1% 肉眼几乎看不见）。
-      if (hasImage && startsInvisible) {
-        veil.style.opacity = "0.01";
-        await nextFrame();
-        await nextFrame();
+        // 预热绘制：让遮罩以 1% 不透明度先画两帧。
+        // decode() 只保证解码完成，不代表已经光栅化；这一步把 GIF 真正画出来，
+        // 正式淡入时就不会卡第一帧了（1% 肉眼几乎看不见）。
+        if (hasImage && startsInvisible) {
+          veil.style.opacity = "0.01";
+          await nextFrame();
+          await nextFrame();
+          veil.style.opacity = "0";
+          await nextFrame();
+        }
+
+        startAnimation();
+      } catch (error) {
+        // 任何意外都不要变成"什么都不播"，兜底放一个普通淡入淡出
         veil.style.opacity = "0";
-        await nextFrame();
+        veil.style.animation = `fade ${duration}ms ease-in-out forwards`;
       }
-
-      startAnimation();
 
       let closed = false;
       let animationDone = hold;
