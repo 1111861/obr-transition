@@ -45,7 +45,7 @@ const RAW_PRESETS = [
     id: "art3",
     name: "财祸「Pluck Pigeon」",
     type: "fade",
-    duration: 1100,
+    duration: 1300,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -56,7 +56,7 @@ const RAW_PRESETS = [
     id: "art4",
     name: "贫符「Mischance Scatter」",
     type: "fade",
-    duration: 1100,
+    duration: 1300,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -67,7 +67,7 @@ const RAW_PRESETS = [
     id: "art5",
     name: "「最凶最恶的极贫不幸神」",
     type: "fade",
-    duration: 1300,
+    duration: 1400,
     color: "#000000",
     label: "#ffffff",
     background:
