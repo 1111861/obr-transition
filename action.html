@@ -131,7 +131,8 @@
       }
 
       input[type="text"],
-      input[type="url"] {
+      input[type="url"],
+      input[type="number"] {
         flex: 1;
         min-width: 0;
         background: rgba(0, 0, 0, 0.3);
@@ -141,6 +142,12 @@
         padding: 7px 9px;
         font-family: inherit;
         font-size: 13px;
+      }
+
+      button.mini {
+        flex: 0 0 auto;
+        padding: 7px 10px;
+        font-size: 12px;
       }
 
       input[type="color"] {
@@ -286,6 +293,21 @@
         <input id="hold" type="checkbox" />
         保持画面，直到点「解除保持」
       </label>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label for="automation">联动</label>
+        <select id="automation">
+          <option value="">不联动</option>
+        </select>
+        <button id="reloadAutomations" class="mini">刷新</button>
+      </div>
+      <div class="row">
+        <label for="phase">阶段</label>
+        <select id="phase"></select>
+        <span class="hint" id="phaseHint">—</span>
+      </div>
     </div>
 
     <button id="play" class="play">播放给所有人</button>

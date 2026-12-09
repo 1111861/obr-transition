@@ -1,5 +1,6 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
 import { PRESETS, AUDIO_PRESETS, findPreset } from "./presets.js";
+import { listAutomations, switchToPhase } from "./phases.js";
 
 /**
  * 转场 · 控制面板
@@ -27,6 +28,10 @@ const els = {
   volume: document.getElementById("volume"),
   volumeOut: document.getElementById("volumeOut"),
   audience: [...document.querySelectorAll(".seg-btn")],
+  automation: document.getElementById("automation"),
+  phase: document.getElementById("phase"),
+  phaseHint: document.getElementById("phaseHint"),
+  reloadAutomations: document.getElementById("reloadAutomations"),
   hold: document.getElementById("hold"),
   play: document.getElementById("play"),
   preview: document.getElementById("preview"),
@@ -42,6 +47,7 @@ let presetId = "";
 let sound = "none";
 let volume = Number(els.volume.value) / 100;
 let isGm = false;
+let lastPlayAt = 0;
 
 function effectiveSound() {
   if (sound !== "custom") return sound;
@@ -71,6 +77,7 @@ function buildUrl(trigger) {
   if (trigger.text) params.set("text", String(trigger.text));
   if (trigger.image) params.set("image", String(trigger.image));
   if (trigger.preset) params.set("preset", String(trigger.preset));
+  if (trigger.id) params.set("token", String(trigger.id));
   if (trigger.sound && trigger.sound !== "none") params.set("sound", String(trigger.sound));
   if (typeof trigger.volume === "number") params.set("volume", String(trigger.volume));
   if (trigger.hold) params.set("hold", "1");
@@ -85,16 +92,35 @@ async function closeModal() {
   }
 }
 
-async function openModal(url) {
+async function openModal(url, token) {
+  try {
+    localStorage.setItem("com.transition/token", token);
+  } catch (error) {
+    /* 隐私模式可能禁用 localStorage */
+  }
+
   await closeModal();
-  await OBR.modal.open({
+  await new Promise((resolve) => {
+    setTimeout(resolve, 60);
+  });
+
+  const modal = {
     id: MODAL_ID,
     url,
     fullScreen: true,
     hideBackdrop: true,
     hidePaper: true,
     disablePointerEvents: true,
-  });
+  };
+
+  try {
+    await OBR.modal.open(modal);
+  } catch (error) {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 250);
+    });
+    await OBR.modal.open(modal);
+  }
 }
 
 function currentTrigger(extra = {}) {
@@ -120,6 +146,23 @@ async function play() {
     notify("只有 GM 能广播转场", "WARNING");
     return;
   }
+
+  // 连点保护：太密的点击会被枭熊的元数据写入节流掉，看起来就像"没反应"
+  const now = Date.now();
+  if (now - lastPlayAt < 400) return;
+  lastPlayAt = now;
+
+  // 先切 Phases Automated 的阶段，再放转场（转场盖住切换过程更自然）
+  const automationId = els.automation.value;
+  if (automationId) {
+    try {
+      await switchToPhase(automationId, Number(els.phase.value) || 1);
+      await refreshAutomations();
+    } catch (error) {
+      notify(error?.message || "阶段切换失败", "WARNING");
+    }
+  }
+
   try {
     await OBR.room.setMetadata({ [TRIGGER_KEY]: currentTrigger() });
   } catch (error) {
@@ -129,7 +172,8 @@ async function play() {
 
 async function preview() {
   try {
-    await openModal(buildUrl(currentTrigger()));
+    const trigger = currentTrigger();
+    await openModal(buildUrl(trigger), trigger.id);
   } catch (error) {
     notify("预览失败，检查场景是否已打开", "ERROR");
   }
@@ -144,6 +188,11 @@ async function clear() {
     await OBR.room.setMetadata({
       [TRIGGER_KEY]: { id: makeId(), type: "clear", at: Date.now() },
     });
+    try {
+      localStorage.removeItem("com.transition/token");
+    } catch (error) {
+      /* ignore */
+    }
     await closeModal();
   } catch (error) {
     notify("解除失败", "ERROR");
@@ -197,6 +246,62 @@ function renderStatus() {
     : "玩家 · 只能本地预览，不能广播";
 }
 
+let automationsCache = [];
+
+async function refreshAutomations() {
+  const result = await listAutomations();
+  automationsCache = result.automations;
+  const previous = els.automation.value;
+
+  els.automation.innerHTML = "";
+  const none = document.createElement("option");
+  none.value = "";
+  none.textContent = "不联动";
+  els.automation.appendChild(none);
+
+  for (const automation of automationsCache) {
+    const option = document.createElement("option");
+    option.value = automation.id;
+    const total = Number(automation.totalPhases) || 1;
+    option.textContent = `${automation.name || "未命名"}（${automation.currentPhase}/${total}）`;
+    els.automation.appendChild(option);
+  }
+
+  if (automationsCache.some((item) => item.id === previous)) {
+    els.automation.value = previous;
+  }
+  onAutomationChange();
+}
+
+/** 记住每个自动化上次选的阶段，切回来时保持原选择 */
+const phaseChoices = new Map();
+
+function onAutomationChange() {
+  const automation = automationsCache.find((item) => item.id === els.automation.value);
+  els.phase.innerHTML = "";
+
+  if (!automation) {
+    els.phaseHint.textContent = "—";
+    return;
+  }
+
+  const total = Number(automation.totalPhases) || 1;
+  const current = Number(automation.currentPhase) || 1;
+  const saved = phaseChoices.get(automation.id);
+  const selected =
+    Number.isFinite(saved) && saved >= 1 && saved <= total ? saved : current;
+
+  for (let phase = 1; phase <= total; phase += 1) {
+    const option = document.createElement("option");
+    option.value = String(phase);
+    option.textContent = `阶段 ${phase}`;
+    els.phase.appendChild(option);
+  }
+
+  els.phase.value = String(selected);
+  els.phaseHint.textContent = `当前 ${current} / 共 ${total}`;
+}
+
 els.types.forEach((button) => {
   button.addEventListener("click", () => {
     type = button.dataset.type || "fade";
@@ -242,6 +347,12 @@ els.volume.addEventListener("input", () => {
 els.play.addEventListener("click", () => void play());
 els.preview.addEventListener("click", () => void preview());
 els.clear.addEventListener("click", () => void clear());
+els.automation.addEventListener("change", onAutomationChange);
+els.phase.addEventListener("change", () => {
+  const id = els.automation.value;
+  if (id) phaseChoices.set(id, Number(els.phase.value));
+});
+els.reloadAutomations.addEventListener("click", () => void refreshAutomations());
 
 function populatePresets() {
   for (const preset of PRESETS) {
@@ -305,6 +416,13 @@ OBR.onReady(async () => {
   els.play.disabled = !isGm;
   els.clear.disabled = !isGm;
   renderStatus();
+
+  try {
+    const ready = await OBR.scene.isReady();
+    if (ready) await refreshAutomations();
+  } catch (error) {
+    /* 没打开场景时保持空列表 */
+  }
 
   try {
     const theme = await OBR.theme.getTheme();

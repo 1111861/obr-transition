@@ -15,6 +15,8 @@ import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
 const TRIGGER_KEY = "com.transition/trigger";
 const AUDIO_KEY = "com.transition/audio";
 const MODAL_ID = "com.transition/modal";
+/** 当前这轮转场的令牌，转场页用它判断自己是不是"已经被顶替的旧页面" */
+const TOKEN_KEY = "com.transition/token";
 // 枭熊把 URL 接在"域名根"后面解析，必须带仓库前缀（部署在域名根目录时改成 "/"）
 const BASE = "/obr-transition/";
 const STALE_MS = 15000;
@@ -108,6 +110,11 @@ function handle(metadata) {
   lastTriggerId = trigger.id;
 
   if (trigger.type === "clear") {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch (error) {
+      /* ignore */
+    }
     void closeModal();
     return;
   }
@@ -131,6 +138,7 @@ function buildUrl(trigger) {
   if (trigger.text) params.set("text", String(trigger.text));
   if (trigger.image) params.set("image", String(trigger.image));
   if (trigger.preset) params.set("preset", String(trigger.preset));
+  if (trigger.id) params.set("token", String(trigger.id));
   if (trigger.sound && trigger.sound !== "none") params.set("sound", String(trigger.sound));
   if (typeof trigger.volume === "number") params.set("volume", String(trigger.volume));
   if (trigger.hold) params.set("hold", "1");
@@ -145,18 +153,50 @@ async function closeModal() {
   }
 }
 
+/** open/close 串行化，避免连续点击时两个操作互相打架 */
+let modalQueue = Promise.resolve();
+
+function queueModal(task) {
+  modalQueue = modalQueue.then(task).catch(() => {});
+  return modalQueue;
+}
+
 async function play(trigger) {
-  await closeModal();
-  try {
-    await OBR.modal.open({
+  const token = String(trigger.id || Date.now());
+
+  await queueModal(async () => {
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+    } catch (error) {
+      /* 隐私模式可能禁用 localStorage，忽略 */
+    }
+
+    await closeModal();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 60);
+    });
+
+    const modal = {
       id: MODAL_ID,
       url: buildUrl(trigger),
       fullScreen: true,
       hideBackdrop: true,
       hidePaper: true,
       disablePointerEvents: true,
-    });
-  } catch (error) {
-    /* 打不开就算了 */
-  }
+    };
+
+    try {
+      await OBR.modal.open(modal);
+    } catch (error) {
+      // 偶发的"上一个还没关干净"，等一下重试一次
+      await new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      });
+      try {
+        await OBR.modal.open(modal);
+      } catch (retryError) {
+        /* 真打不开就算了 */
+      }
+    }
+  });
 }

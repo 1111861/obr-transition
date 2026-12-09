@@ -18,57 +18,57 @@
 export const PRESETS = [
   {
     id: "art1",
-    name: "不幸「欢迎来到极端贫困的世界」",
+    name: "「凭座的忧郁」",
     type: "fade",
     duration: 2300,
     color: "#000000",
     label: "#ffffff",
     background:
-      '#000 url("https://pic1.imgdb.cn/i/035BqkYrW5KFQzGKz7IoO9.gif") center / cover no-repeat',
+      '#000 url("https://pic1.imgdb.cn/i/035BsY1fWdbwS31gNjLpZH.gif") center / cover no-repeat',
     text: "",
   },
   {
     id: "art2",
-    name: "贫符「Mischance Scatter」",
-    type: "fade",
-    duration: 1800,
-    color: "#000000",
-    label: "#ffffff",
-    background:
-      '#000 url("https://pic1.imgdb.cn/i/035BqkYR03oKTvQLobZ7V1.gif") center / cover no-repeat',
-    text: "",
-  },
-  {
-    id: "art3",
-    name: "「最凶最恶的极贫不幸神」",
-    type: "fade",
-    duration: 2500,
-    color: "#000000",
-    label: "#ffffff",
-    background:
-      '#000 url("https://pic1.imgdb.cn/i/035BqkYkt2iATS7HM0S3UW.gif") center / cover no-repeat',
-    text: "",
-  },
-  {
-    id: "art4",
-    name: "「凭座的忧郁」",
+    name: "不幸「欢迎来到极端贫困的世界」",
     type: "fade",
     duration: 1600,
     color: "#000000",
     label: "#ffffff",
     background:
-      '#000 url("https://pic1.imgdb.cn/i/035BqkLcXaTlKT5yIcLnDE.gif") center / cover no-repeat',
+      '#000 url("https://pic1.imgdb.cn/i/035BsY1sao4OowfHEdMDAq.gif") center / cover no-repeat',
+    text: "",
+  },
+  {
+    id: "art3",
+    name: "财祸「Pluck Pigeon」",
+    type: "fade",
+    duration: 1600,
+    color: "#000000",
+    label: "#ffffff",
+    background:
+      '#000 url("https://pic1.imgdb.cn/i/035BsY1cVU9hz6RcfovMsV.gif") center / cover no-repeat',
+    text: "",
+  },
+  {
+    id: "art4",
+    name: "贫符「Mischance Scatter」",
+    type: "fade",
+    duration: 1600,
+    color: "#000000",
+    label: "#ffffff",
+    background:
+      '#000 url("https://pic1.imgdb.cn/i/035BsY1XF1BzYsZLFQUIiq.gif") center / cover no-repeat',
     text: "",
   },
   {
     id: "art5",
-    name: "财祸「Pluck Pigeon」",
+    name: "「最凶最恶的极贫不幸神」",
     type: "fade",
-    duration: 1800,
+    duration: 1600,
     color: "#000000",
     label: "#ffffff",
     background:
-      '#000 url("https://pic1.imgdb.cn/i/035BqkMjYKyMB3C9rZvMnd.gif") center / cover no-repeat',
+      '#000 url("https://pic1.imgdb.cn/i/035BsY4JaRNvwscK37uIuw.gif") center / cover no-repeat',
     text: "",
   },
   {

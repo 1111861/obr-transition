@@ -119,6 +119,7 @@
       const modalId = params.get("id") || "com.transition/modal";
       const sound = params.get("sound") || (preset && preset.sound) || "none";
       const volume = Math.min(1, Math.max(0, Number(params.get("volume") ?? 0.7)));
+      const token = params.get("token") || "";
 
       const veil = document.getElementById("veil");
       const label = document.getElementById("label");
@@ -264,6 +265,15 @@
       function finish() {
         if (closed) return;
         closed = true;
+
+        // 如果已经被新一轮转场顶替，旧页面不许把新的关掉
+        try {
+          const current = localStorage.getItem("com.transition/token");
+          if (current && token && current !== token) return;
+        } catch (error) {
+          /* localStorage 不可用时不做保护 */
+        }
+
         try {
           OBR?.modal.close(modalId);
         } catch (error) {
