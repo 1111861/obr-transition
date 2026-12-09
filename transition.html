@@ -199,38 +199,15 @@
           label.style.animation = `labelFull ${duration}ms ease-in-out forwards`;
         }
 
-        // GIF 会自己循环，淡出时可能正好跳回第一帧。
-        // 在遮罩完全不透明、刚开始淡出的瞬间换成纯色，重新循环就看不见了。
-        // 只对图片背景这么做；渐变背景换了颜色会突变。
-        if (hasImage) {
-          const swapRatio =
-            type === "flash" ? 0.4 : type === "iris" || type === "wipe" ? 0.62 : 0.66;
-          setTimeout(() => {
-            veil.style.backgroundImage = "none";
-            veil.style.backgroundColor = color;
-          }, Math.round(duration * swapRatio));
-        }
-      }
-
-      const hasSound =
-        sound === "bell" || sound === "boom" || sound === "whoosh" || /^(?:https?:\/\/|\/)/i.test(sound);
-
-      let OBR = null;
-      try {
-        OBR = (await import("https://esm.sh/@owlbear-rodeo/sdk@3.1.0")).default;
-      } catch (error) {
-        OBR = null;
-      }
-
-      await waitForBackground();
-
-      // 预热绘制：让遮罩以 1% 不透明度先画两帧。
+      // 预热绘制：让遮罩以 1% 不透明度先画若干帧。
       // decode() 只保证解码完成，不代表已经光栅化；这一步把 GIF 真正画出来，
       // 正式淡入时就不会卡第一帧了（1% 肉眼几乎看不见）。
+      const PREWARM_FRAMES = 5; // ← 预热帧数（每帧 = 两个 rAF，约 32ms）
       if (hasImage && startsInvisible) {
         veil.style.opacity = "0.01";
-        await nextFrame();
-        await nextFrame();
+        for (let i = 0; i < PREWARM_FRAMES; i += 1) {
+          await nextFrame();
+        }
         veil.style.opacity = "0";
         await nextFrame();
       }
