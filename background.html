@@ -6,6 +6,9 @@
   </head>
   <body>
     <!-- 常驻后台：监听房间元数据里的"播放转场"指令，为当前客户端打开全屏转场 -->
-    <script type="module" src="./background.js"></script>
+    <!-- 带时间戳动态加载：改完 background.js 刷新房间页面就生效 -->
+    <script type="module">
+      import(`./background.js?v=${Date.now()}`);
+    </script>
   </body>
 </html>
