@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>转场扩展 · 自检</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 18px;
+        background: #14171a;
+        color: #e8edf2;
+        font: 13px/1.7 ui-monospace, Consolas, monospace;
+      }
+      h1 {
+        font: 600 15px/1.5 system-ui, sans-serif;
+        margin: 0 0 12px;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .ok {
+        color: #7ee787;
+      }
+      .bad {
+        color: #ff9c9c;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>转场扩展 · 自检</h1>
+    <pre id="out">检查中…</pre>
+    <script type="module">
+      const out = document.getElementById("out");
+      const lines = [];
+      const write = () => {
+        out.textContent = lines.join("\n");
+      };
+      const log = (text) => {
+        lines.push(text);
+        write();
+      };
+
+      lines.push(`页面来源：${location.origin}`);
+      write();
+
+      async function checkModule(name, path, extra) {
+        const url = `${path}?v=${Date.now()}`;
+        try {
+          const mod = await import(url);
+          log(`✓ ${name} 加载成功`);
+          if (extra) extra(mod);
+        } catch (error) {
+          log(`✗ ${name} 失败：${(error && error.message) || error}`);
+        }
+      }
+
+      await checkModule("sdk.js", "./sdk.js");
+      await checkModule("presets.js", "./presets.js", (mod) => {
+        const presets = mod.PRESETS || [];
+        log(`   · 预设数量：${presets.length}`);
+        if (presets.length) {
+          log(`   · 前三个：${presets.slice(0, 3).map((p) => `${p.name}(${p.duration}ms)`).join("、")}`);
+        }
+        log(`   · 音频预设：${(mod.AUDIO_PRESETS || []).length} 个`);
+      });
+      await checkModule("phases.js", "./phases.js");
+
+      // action.js 依赖面板的 DOM，这里只检查"能不能下载到"，不执行
+      try {
+        const res = await fetch(`./action.js?v=${Date.now()}`);
+        const text = await res.text();
+        log(`✓ action.js 可下载（${res.status}，${text.length} 字符）`);
+        log(`   · 含 build 标记：${/const BUILD = "([^"]+)"/.test(text) ? RegExp.$1 : "无"}`);
+        log(`   · 顶部 import 行数：${(text.match(/^import /gm) || []).length}`);
+      } catch (error) {
+        log(`✗ action.js 下载失败：${(error && error.message) || error}`);
+      }
+
+      log("\n把以上内容截图或复制发回来即可。");
+    </script>
+  </body>
+</html>
