@@ -21,7 +21,7 @@ const BASE = "/obr-transition/";
  * 改这一个数就能调全部预设；设 0 则回落到各预设自己写的 duration。
  * 放在代码里而不是 presets.js，省得每次改文件 + 提交 + 等缓存。
  */
-const PRESET_DURATION_OVERRIDE = 1100;
+const PRESET_DURATION_OVERRIDE = 0;
 
 const els = {
   types: [...document.querySelectorAll("button.type")],
