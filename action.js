@@ -1,5 +1,5 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
-import { PRESETS, findPreset } from "./presets.js";
+import { PRESETS, AUDIO_PRESETS, findPreset } from "./presets.js";
 
 /**
  * 转场 · 控制面板
@@ -252,6 +252,17 @@ function populatePresets() {
   }
 }
 
+/** 音频预设插在「自定义音频」前面 */
+function populateAudioPresets() {
+  const customOption = els.sound.lastElementChild;
+  for (const preset of AUDIO_PRESETS) {
+    const option = document.createElement("option");
+    option.value = preset.url;
+    option.textContent = preset.name;
+    els.sound.insertBefore(option, customOption);
+  }
+}
+
 function applyPreset(id) {
   presetId = id || "";
   const preset = findPreset(presetId);
@@ -276,6 +287,7 @@ els.preset.addEventListener("change", () => {
 });
 
 populatePresets();
+populateAudioPresets();
 
 renderType();
 renderDuration();

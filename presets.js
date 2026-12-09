@@ -145,3 +145,20 @@ export function findPreset(id) {
   if (!id) return null;
   return PRESETS.find((preset) => preset.id === id) || null;
 }
+
+/**
+ * 音频预设
+ * ------------------------------------------------------------
+ * url 用「/仓库名/文件名」的绝对路径，这样枭熊和浏览器都能解析。
+ * 这些音频会在玩家进入房间时由后台统一预加载。
+ *
+ * 加新音效：把 wav/mp3 传到仓库根目录（建议改名成英文），
+ * 然后在这里加一行即可，面板的「音频」下拉框会自动出现。
+ */
+export const AUDIO_PRESETS = [
+  { id: "spellcard", name: "符卡展开", url: "/obr-transition/spellcard.wav" },
+];
+
+export function findAudioPreset(value) {
+  return AUDIO_PRESETS.find((preset) => preset.url === value) || null;
+}

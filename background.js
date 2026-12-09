@@ -30,7 +30,9 @@ const audioCache = new Map();
  * 这样播放那一刻是直接从缓存解码，不会现下载。
  */
 function preloadAudio(url) {
-  if (!url || !/^https?:\/\//i.test(url) || audioCache.has(url)) return;
+  if (!url || audioCache.has(url)) return;
+  // 接受 http(s) 绝对地址，也接受 /仓库名/xxx.wav 这种站内路径
+  if (!/^(?:https?:\/\/|\/)/i.test(url)) return;
   try {
     const audio = new Audio(url);
     audio.preload = "auto";
@@ -84,6 +86,10 @@ async function warmUp() {
         const img = new Image();
         img.src = match[1];
       }
+    }
+    // 音频预设也一起预热（目前只有「符卡展开」）
+    for (const audioPreset of mod.AUDIO_PRESETS || []) {
+      preloadAudio(audioPreset.url);
     }
   } catch (error) {
     /* 预热失败不影响功能 */

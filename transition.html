@@ -248,7 +248,7 @@
 
       if (sound === "bell" || sound === "boom" || sound === "whoosh") {
         playSynth(sound);
-      } else if (/^https?:\/\//i.test(sound)) {
+      } else if (/^(?:https?:\/\/|\/)/i.test(sound)) {
         playCustom(sound);
       }
 
