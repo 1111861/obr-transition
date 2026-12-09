@@ -51,59 +51,59 @@ function isImageItem(item) {
 }
 
 /**
- * 把单个 token 切到目标阶段：先补齐该阶段的存档（不存在就用当前状态），再套用。
- * 语义与 Phases Automated 自己的 setPhaseData(..., preventOverwrite = true) 一致。
+ * 把单个 token 切到目标阶段：先补齐该阶段的存档（缺失字段用当前状态填充），再套用。
+ * 语义与 Phases Automated 自己的 setPhaseData(..., preventOverwrite = true) 一致：
+ * 已经有值的字段不会被覆盖，也不会删除已有字段。
  */
 function applyPhase(item, automation, pluginId, phase) {
   const stored = readPhase(item, pluginId, phase);
   const properties = Array.isArray(automation.properties) ? automation.properties : [];
-  const data = {};
+  const next = { ...stored };
+  let changed = false;
 
-  if (properties.includes("POSITION")) {
-    data.position = stored.position !== undefined ? stored.position : item.position;
-  }
-  if (properties.includes("SCALE")) {
-    data.scale = stored.scale !== undefined ? stored.scale : item.scale;
-  }
-  if (properties.includes("ROTATION")) {
-    data.rotation = stored.rotation !== undefined ? stored.rotation : item.rotation;
-  }
-  if (properties.includes("VISIBLE")) {
-    data.visible = stored.visible !== undefined ? stored.visible : item.visible;
-  }
-  if (properties.includes("LOCKED")) {
-    data.locked = stored.locked !== undefined ? stored.locked : item.locked;
-  }
-  if (properties.includes("IMAGE_URL")) {
-    if (typeof stored.imageUrl === "string") {
-      data.imageUrl = stored.imageUrl;
-    } else if (stored.imageData !== undefined) {
-      data.imageData = stored.imageData;
-    } else {
-      data.imageData = isImageItem(item)
-        ? { content: item.image, grid: item.grid }
-        : null;
-    }
-  }
+  const fill = (name, key, current) => {
+    if (!properties.includes(name)) return; // 不涉及的属性完全不碰
+    if (next[key] !== undefined) return; // 已有存档：保留原值
+    next[key] = current();
+    changed = true;
+  };
 
-  item.metadata[phaseKey(pluginId, phase)] = data;
+  fill("POSITION", "position", () => item.position);
+  fill("SCALE", "scale", () => item.scale);
+  fill("ROTATION", "rotation", () => item.rotation);
+  fill("VISIBLE", "visible", () => item.visible);
+  fill("LOCKED", "locked", () => item.locked);
 
-  if (data.position) item.position = data.position;
-  if (data.scale) item.scale = data.scale;
-  if (typeof data.rotation === "number") item.rotation = data.rotation;
-  if (typeof data.visible === "boolean") item.visible = data.visible;
-  if (typeof data.locked === "boolean") item.locked = data.locked;
-  if (typeof data.imageUrl === "string" && item.type === "IMAGE") {
-    item.image.url = data.imageUrl;
-  }
   if (
-    data.imageData &&
-    data.imageData.content &&
-    data.imageData.grid &&
-    isImageItem(item)
+    properties.includes("IMAGE_URL") &&
+    next.imageUrl === undefined &&
+    next.imageData === undefined
   ) {
-    item.image = data.imageData.content;
-    item.grid = data.imageData.grid;
+    if (typeof stored.imageUrl === "string") {
+      next.imageUrl = stored.imageUrl;
+    } else {
+      next.imageData = isImageItem(item) ? { content: item.image, grid: item.grid } : null;
+    }
+    changed = true;
+  }
+
+  // 只有真的补了字段才写回，避免无意义地触碰元数据
+  if (changed || Object.keys(stored).length === 0) {
+    item.metadata[phaseKey(pluginId, phase)] = next;
+  }
+
+  // 套用该阶段存档
+  if (next.position) item.position = next.position;
+  if (next.scale) item.scale = next.scale;
+  if (typeof next.rotation === "number") item.rotation = next.rotation;
+  if (typeof next.visible === "boolean") item.visible = next.visible;
+  if (typeof next.locked === "boolean") item.locked = next.locked;
+  if (typeof next.imageUrl === "string" && item.type === "IMAGE") {
+    item.image.url = next.imageUrl;
+  }
+  if (next.imageData && next.imageData.content && next.imageData.grid && isImageItem(item)) {
+    item.image = next.imageData.content;
+    item.grid = next.imageData.grid;
   }
 }
 
@@ -131,6 +131,13 @@ export async function switchToPhase(automationId, phase) {
     .filter((item) => item?.metadata?.[idKey] === automation.id)
     .map((item) => item.id);
 
+  // ① 先更新自动化指针，再动 token。
+  //    顺序反过来的话，Phases Automated 会有一小段时间仍认为"当前是旧阶段"，
+  //    从而把新画面记进旧阶段的存档——这就是"存档被覆盖"的根源。
+  automations[index] = { ...automation, currentPhase: target };
+  await OBR.scene.setMetadata({ [found.key]: automations });
+
+  // ② 再套用目标阶段的数据（只补缺失字段，已有的不覆盖、不删除）
   if (ids.length > 0) {
     await OBR.scene.items.updateItems(ids, (drafts) => {
       for (const item of drafts) {
@@ -138,9 +145,6 @@ export async function switchToPhase(automationId, phase) {
       }
     });
   }
-
-  automations[index] = { ...automation, currentPhase: target };
-  await OBR.scene.setMetadata({ [found.key]: automations });
 
   return { phase: target, changed: ids.length };
 }

@@ -79,7 +79,7 @@ async function warmUp() {
     /* 预热失败不影响功能 */
   }
   try {
-    const mod = await import(`${BASE}presets.js`);
+    const mod = await import(`${BASE}presets.js?v=${Date.now()}`);
     for (const preset of mod.PRESETS || []) {
       // 如果以后预设里用了 url(...) 背景图，这里提前解码好
       const source = String(preset.background || "");
@@ -87,6 +87,10 @@ async function warmUp() {
       if (match) {
         const img = new Image();
         img.src = match[1];
+        // 不只是下载，顺便把首帧解码好，播放时就不会卡一下
+        if (typeof img.decode === "function") {
+          img.decode().catch(() => {});
+        }
       }
     }
     // 音频预设也一起预热（目前只有「符卡展开」）
@@ -131,10 +135,13 @@ function handle(metadata) {
 function buildUrl(trigger) {
   const params = new URLSearchParams({
     type: String(trigger.type || "fade"),
-    duration: String(trigger.duration || 1200),
     color: String(trigger.color || "#000000"),
     id: MODAL_ID,
   });
+  // trigger 没带 duration 时，交给 transition 页回落到预设自带的时长
+  if (typeof trigger.duration === "number") {
+    params.set("duration", String(trigger.duration));
+  }
   if (trigger.text) params.set("text", String(trigger.text));
   if (trigger.image) params.set("image", String(trigger.image));
   if (trigger.preset) params.set("preset", String(trigger.preset));

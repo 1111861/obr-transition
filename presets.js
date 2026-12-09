@@ -15,12 +15,15 @@
  *   text      —— 默认文字（可留空，面板里填的文字优先）
  */
 
-export const PRESETS = [
+/** 全局统一时长（毫秒）。设为 0 则各预设用自己写的 duration。 */
+const DURATION_OVERRIDE = 1100;
+
+const RAW_PRESETS = [
   {
     id: "art1",
     name: "「凭座的忧郁」",
     type: "fade",
-    duration: 2300,
+    duration: 1100,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -31,7 +34,7 @@ export const PRESETS = [
     id: "art2",
     name: "不幸「欢迎来到极端贫困的世界」",
     type: "fade",
-    duration: 1600,
+    duration: 1200,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -42,7 +45,7 @@ export const PRESETS = [
     id: "art3",
     name: "财祸「Pluck Pigeon」",
     type: "fade",
-    duration: 1600,
+    duration: 1100,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -53,7 +56,7 @@ export const PRESETS = [
     id: "art4",
     name: "贫符「Mischance Scatter」",
     type: "fade",
-    duration: 1600,
+    duration: 1100,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -64,7 +67,7 @@ export const PRESETS = [
     id: "art5",
     name: "「最凶最恶的极贫不幸神」",
     type: "fade",
-    duration: 1600,
+    duration: 1300,
     color: "#000000",
     label: "#ffffff",
     background:
@@ -140,6 +143,12 @@ export const PRESETS = [
     text: "",
   },
 ];
+
+/** 对外导出的预设：统一套用 DURATION_OVERRIDE */
+export const PRESETS = RAW_PRESETS.map((preset) => ({
+  ...preset,
+  duration: DURATION_OVERRIDE || preset.duration,
+}));
 
 export function findPreset(id) {
   if (!id) return null;

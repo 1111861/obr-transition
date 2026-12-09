@@ -47,6 +47,11 @@
         100% { opacity: 0; }
       }
 
+      @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
       @keyframes flash {
         0% { opacity: 0; }
         12% { opacity: 1; }
@@ -61,6 +66,11 @@
         100% { clip-path: circle(150% at 50% 50%); }
       }
 
+      @keyframes irisIn {
+        from { clip-path: circle(150% at 50% 50%); }
+        to { clip-path: circle(0% at 50% 50%); }
+      }
+
       @keyframes wipe {
         0% { transform: translateX(-101%); }
         40% { transform: translateX(0); }
@@ -68,30 +78,20 @@
         100% { transform: translateX(101%); }
       }
 
-      @keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-      }
-
-      @keyframes irisIn {
-        from { clip-path: circle(150% at 50% 50%); }
-        to { clip-path: circle(0% at 50% 50%); }
-      }
-
       @keyframes wipeIn {
         from { transform: translateX(-101%); }
         to { transform: translateX(0); }
-      }
-
-      @keyframes labelIn {
-        from { opacity: 0; transform: translateY(6px); }
-        to { opacity: 1; transform: translateY(0); }
       }
 
       @keyframes labelFull {
         0%, 30% { opacity: 0; }
         45%, 60% { opacity: 1; }
         75%, 100% { opacity: 0; }
+      }
+
+      @keyframes labelIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
       }
     </style>
   </head>
@@ -100,7 +100,8 @@
     <div id="label"></div>
 
     <script type="module">
-      import { findPreset } from "./presets.js";
+      // 带时间戳动态导入，保证拿到的是最新预设（不被浏览器缓存住）
+      const { findPreset } = await import(`./presets.js?v=${Date.now()}`);
 
       const params = new URLSearchParams(location.search);
       const preset = findPreset(params.get("preset") || "");
@@ -111,7 +112,8 @@
         300,
         Math.min(6000, Number(params.get("duration")) || (preset && preset.duration) || 1200)
       );
-      const color = params.get("color") || (preset && preset.color) || (type === "flash" ? "#ffffff" : "#000000");
+      const color =
+        params.get("color") || (preset && preset.color) || (type === "flash" ? "#ffffff" : "#000000");
       const labelColor = (preset && preset.label) || "#ffffff";
       const text = params.get("text") || (preset && preset.text) || "";
       const image = params.get("image") || "";
@@ -127,11 +129,15 @@
       document.documentElement.style.setProperty("--c", color);
       document.documentElement.style.setProperty("--label", labelColor);
 
+      const presetBackground = String((preset && preset.background) || "");
+      const presetUrlMatch = presetBackground.match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
+      const imageUrl = image || (presetUrlMatch ? presetUrlMatch[1] : "");
+      const hasImage = Boolean(imageUrl);
+
       if (image) {
-        // 手动填的图片优先于预设
         veil.style.background = `#000 url("${image.replace(/"/g, "%22")}") center / cover no-repeat`;
-      } else if (preset && preset.background) {
-        veil.style.background = preset.background;
+      } else if (presetBackground) {
+        veil.style.background = presetBackground;
       }
 
       // 淡入类从 0 开始；圆形/卷帘需要底图本来就"存在"
@@ -139,29 +145,138 @@
       veil.style.opacity = startsInvisible ? "0" : "1";
 
       const fullName = type === "custom" ? "fade" : type;
-      const inName = type === "iris" ? "irisIn" : type === "wipe" ? "wipeIn" : "fadeIn";
+      const inName =
+        type === "iris" ? "irisIn" : type === "wipe" ? "wipeIn" : type === "flash" ? "flash" : "fadeIn";
+      const inMs = Math.max(250, Math.round(duration * 0.5));
 
-      if (hold) {
-        const inMs = Math.max(250, Math.round(duration * 0.5));
-        veil.style.animation = `${inName} ${inMs}ms ease-out forwards`;
-        if (text) {
-          label.textContent = text;
-          label.style.animation = `labelIn ${Math.max(250, inMs * 0.8)}ms ease-out ${Math.round(
-            inMs * 0.35
-          )}ms forwards`;
+      /** 等背景图（GIF）真正解码完成再开动画，避免第一帧卡一下 */
+      async function waitForBackground() {
+        if (!hasImage) return;
+        try {
+          const probe = new Image();
+          probe.src = imageUrl;
+          const decode = typeof probe.decode === "function" ? probe.decode() : Promise.resolve();
+          await Promise.race([
+            decode.catch(() => {}),
+            new Promise((resolve) => {
+              setTimeout(resolve, 800);
+            }),
+          ]);
+        } catch (error) {
+          /* 解码失败也照常播 */
         }
-      } else {
+      }
+
+      /** 等两帧（rAF 两次），确保浏览器真的画了一帧；带超时兜底，防止 rAF 不触发时卡住 */
+      function nextFrame() {
+        return new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            resolve();
+          };
+          requestAnimationFrame(() => requestAnimationFrame(finish));
+          setTimeout(finish, 200);
+        });
+      }
+
+      function startAnimation() {
+        if (hold) {
+          veil.style.animation = `${inName} ${inMs}ms ease-out forwards`;
+          if (text) {
+            label.textContent = text;
+            label.style.animation = `labelIn ${Math.max(250, inMs * 0.8)}ms ease-out ${Math.round(
+              inMs * 0.35
+            )}ms forwards`;
+          }
+          return;
+        }
+
         veil.style.animation = `${fullName} ${duration}ms ease-in-out forwards`;
         if (text) {
           label.textContent = text;
           label.style.animation = `labelFull ${duration}ms ease-in-out forwards`;
         }
+
+        // GIF 会自己循环，淡出时可能正好跳回第一帧。
+        // 在遮罩完全不透明、刚开始淡出的瞬间换成纯色，重新循环就看不见了。
+        // 只对图片背景这么做；渐变背景换了颜色会突变。
+        if (hasImage) {
+          const swapRatio =
+            type === "flash" ? 0.4 : type === "iris" || type === "wipe" ? 0.62 : 0.66;
+          setTimeout(() => {
+            veil.style.backgroundImage = "none";
+            veil.style.backgroundColor = color;
+          }, Math.round(duration * swapRatio));
+        }
       }
 
-      /** 内置音效：实时合成，不需要任何音频文件 */
+      const hasSound =
+        sound === "bell" || sound === "boom" || sound === "whoosh" || /^(?:https?:\/\/|\/)/i.test(sound);
+
+      let OBR = null;
+      try {
+        OBR = (await import("https://esm.sh/@owlbear-rodeo/sdk@3.1.0")).default;
+      } catch (error) {
+        OBR = null;
+      }
+
+      await waitForBackground();
+
+      // 预热绘制：让遮罩以 1% 不透明度先画两帧。
+      // decode() 只保证解码完成，不代表已经光栅化；这一步把 GIF 真正画出来，
+      // 正式淡入时就不会卡第一帧了（1% 肉眼几乎看不见）。
+      if (hasImage && startsInvisible) {
+        veil.style.opacity = "0.01";
+        await nextFrame();
+        await nextFrame();
+        veil.style.opacity = "0";
+        await nextFrame();
+      }
+
+      startAnimation();
+
+      let closed = false;
+      let animationDone = hold;
+      let audioDone = !hasSound;
+
+      function finish() {
+        if (closed) return;
+        closed = true;
+
+        // 如果已经被新一轮转场顶替，旧页面不许把新的关掉
+        try {
+          const current = localStorage.getItem("com.transition/token");
+          if (current && token && current !== token) return;
+        } catch (error) {
+          /* localStorage 不可用时不做保护 */
+        }
+
+        try {
+          OBR?.modal.close(modalId);
+        } catch (error) {
+          /* 关不掉也无所谓，下一次播放会先 close */
+        }
+      }
+
+      /** 动画放完 **且** 音频播完，才收 modal */
+      function maybeFinish() {
+        if (hold) return;
+        if (animationDone && audioDone) finish();
+      }
+
+      function markAudioDone() {
+        audioDone = true;
+        maybeFinish();
+      }
+
       function playSynth(kind) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
+        if (!Ctx) {
+          markAudioDone();
+          return;
+        }
         try {
           const ctx = new Ctx();
           if (ctx.state === "suspended") {
@@ -219,31 +334,33 @@
             source.start(now);
           }
 
+          const tail = kind === "bell" ? 1900 : kind === "boom" ? 1200 : 1000;
           setTimeout(() => {
+            markAudioDone();
             try {
               ctx.close();
             } catch (error) {
               /* ignore */
             }
-          }, 3200);
+          }, tail);
         } catch (error) {
-          /* 合成失败就静音 */
+          markAudioDone();
         }
       }
 
-      /** 自定义音频：走 <audio>，内容已在进房间时预加载 */
       function playCustom(url) {
         try {
           const audio = new Audio(url);
           audio.volume = Math.max(0, Math.min(1, volume));
+          audio.addEventListener("ended", markAudioDone);
+          audio.addEventListener("error", markAudioDone);
           const promise = audio.play();
           if (promise && typeof promise.catch === "function") {
-            promise.catch(() => {
-              /* 被自动播放策略拦了就静音，画面照常 */
-            });
+            promise.catch(() => markAudioDone());
           }
+          setTimeout(markAudioDone, 20000);
         } catch (error) {
-          /* ignore */
+          markAudioDone();
         }
       }
 
@@ -253,37 +370,15 @@
         playCustom(sound);
       }
 
-      let closed = false;
-      let OBR = null;
-
-      try {
-        OBR = (await import("https://esm.sh/@owlbear-rodeo/sdk@3.1.0")).default;
-      } catch (error) {
-        OBR = null;
-      }
-
-      function finish() {
-        if (closed) return;
-        closed = true;
-
-        // 如果已经被新一轮转场顶替，旧页面不许把新的关掉
-        try {
-          const current = localStorage.getItem("com.transition/token");
-          if (current && token && current !== token) return;
-        } catch (error) {
-          /* localStorage 不可用时不做保护 */
-        }
-
-        try {
-          OBR?.modal.close(modalId);
-        } catch (error) {
-          /* 关不掉也无所谓，下一次播放会先 close */
-        }
-      }
-
       if (!hold) {
-        veil.addEventListener("animationend", finish);
-        setTimeout(finish, duration + 1500);
+        veil.addEventListener("animationend", () => {
+          animationDone = true;
+          maybeFinish();
+        });
+        setTimeout(() => {
+          animationDone = true;
+          maybeFinish();
+        }, duration + 1500);
       }
     </script>
   </body>
