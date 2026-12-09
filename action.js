@@ -227,8 +227,12 @@ async function play() {
 
   try {
     await OBR.room.setMetadata({ [TRIGGER_KEY]: currentTrigger() });
+    notify(
+      audience === "players" ? "已广播（仅玩家）" : "已广播（所有人）",
+      "SUCCESS"
+    );
   } catch (error) {
-    notify("广播失败（可能没有权限）", "ERROR");
+    notify(`广播失败：${(error && error.message) || error}`, "ERROR");
   }
 }
 
