@@ -76,6 +76,7 @@ GitHub Pages 开启方式：仓库 **Settings → Pages → Deploy from a branch
 
 | 想改什么 | 改哪里 |
 | --- | --- |
+| 仓库改名 | `manifest.json` 里三处 `/obr-transition/`，以及 `action.js` / `background.js` 里的 `BASE` 常量（**四个地方必须一致**） |
 | 加一种转场 | `transition.html` 里加一段 `@keyframes`，再在 `known` 数组里加名字；`action.html` 里加一个 `<button class="type" data-type="xxx">` |
 | 时长范围 | `action.html` 的 `<input id="duration" min max step>` |
 | 默认时长/颜色 | 同上，改 `value` |

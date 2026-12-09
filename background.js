@@ -12,6 +12,9 @@ import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
 
 const TRIGGER_KEY = "com.transition/trigger";
 const MODAL_ID = "com.transition/modal";
+// 枭熊把 URL 接在"域名根"后面解析，不会按文件所在目录解析。
+// 所以这里必须写成带仓库前缀的绝对路径（部署在域名根目录时改成 "/"）。
+const BASE = "/obr-transition/";
 const STALE_MS = 15000; // 超过 15 秒的触发不重播（避免新加入的人看到旧转场）
 
 let lastPlayedId = null;
@@ -41,7 +44,7 @@ function buildUrl(trigger) {
     id: MODAL_ID,
   });
   if (text) params.set("text", text);
-  return `./transition.html?${params.toString()}`;
+  return `${BASE}transition.html?${params.toString()}`;
 }
 
 async function play(trigger) {

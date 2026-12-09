@@ -7,6 +7,8 @@ import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
 
 const TRIGGER_KEY = "com.transition/trigger";
 const MODAL_ID = "com.transition/modal";
+// 必须带仓库前缀：枭熊会把 URL 接在域名根后面解析
+const BASE = "/obr-transition/";
 
 const els = {
   duration: document.getElementById("duration"),
@@ -44,7 +46,7 @@ function buildUrl(trigger) {
     id: MODAL_ID,
   });
   if (trigger.text) params.set("text", String(trigger.text));
-  return `./transition.html?${params.toString()}`;
+  return `${BASE}transition.html?${params.toString()}`;
 }
 
 async function openModal(url) {
