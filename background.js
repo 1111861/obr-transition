@@ -145,6 +145,8 @@ function buildUrl(trigger) {
   if (trigger.text) params.set("text", String(trigger.text));
   if (trigger.image) params.set("image", String(trigger.image));
   if (trigger.preset) params.set("preset", String(trigger.preset));
+  if (trigger.bg) params.set("bg", String(trigger.bg));
+  if (trigger.lc) params.set("lc", String(trigger.lc));
   if (trigger.id) params.set("token", String(trigger.id));
   if (trigger.sound && trigger.sound !== "none") params.set("sound", String(trigger.sound));
   if (typeof trigger.volume === "number") params.set("volume", String(trigger.volume));

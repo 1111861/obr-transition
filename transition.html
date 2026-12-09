@@ -100,26 +100,21 @@
     <div id="label"></div>
 
     <script type="module">
-      // 带时间戳动态导入，保证拿到的是最新预设（不被浏览器缓存住）
-      const { findPreset } = await import(`./presets.js?v=${Date.now()}`);
-
+      // 不在这里 import presets/SDK：背景由面板通过 bg 参数直接传过来，
+      // 避免首帧前还要等网络模块，造成"卡一下"。
       const params = new URLSearchParams(location.search);
-      const preset = findPreset(params.get("preset") || "");
 
-      const rawType = params.get("type") || (preset && preset.type) || "fade";
+      const rawType = params.get("type") || "fade";
       const type = ["fade", "flash", "iris", "wipe", "custom"].includes(rawType) ? rawType : "fade";
-      const duration = Math.max(
-        300,
-        Math.min(6000, Number(params.get("duration")) || (preset && preset.duration) || 1200)
-      );
-      const color =
-        params.get("color") || (preset && preset.color) || (type === "flash" ? "#ffffff" : "#000000");
-      const labelColor = (preset && preset.label) || "#ffffff";
-      const text = params.get("text") || (preset && preset.text) || "";
+      const duration = Math.max(300, Math.min(6000, Number(params.get("duration")) || 1200));
+      const color = params.get("color") || (type === "flash" ? "#ffffff" : "#000000");
+      const labelColor = params.get("lc") || "#ffffff";
+      const text = params.get("text") || "";
       const image = params.get("image") || "";
+      const bg = params.get("bg") || "";
       const hold = params.get("hold") === "1";
       const modalId = params.get("id") || "com.transition/modal";
-      const sound = params.get("sound") || (preset && preset.sound) || "none";
+      const sound = params.get("sound") || "none";
       const volume = Math.min(1, Math.max(0, Number(params.get("volume") ?? 0.7)));
       const token = params.get("token") || "";
 
@@ -129,15 +124,14 @@
       document.documentElement.style.setProperty("--c", color);
       document.documentElement.style.setProperty("--label", labelColor);
 
-      const presetBackground = String((preset && preset.background) || "");
-      const presetUrlMatch = presetBackground.match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
-      const imageUrl = image || (presetUrlMatch ? presetUrlMatch[1] : "");
+      const bgMatch = String(bg).match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
+      const imageUrl = image || (bgMatch ? bgMatch[1] : "");
       const hasImage = Boolean(imageUrl);
 
       if (image) {
         veil.style.background = `#000 url("${image.replace(/"/g, "%22")}") center / cover no-repeat`;
-      } else if (presetBackground) {
-        veil.style.background = presetBackground;
+      } else if (bg) {
+        veil.style.background = bg;
       }
 
       // 淡入类从 0 开始；圆形/卷帘需要底图本来就"存在"
@@ -159,7 +153,7 @@
           await Promise.race([
             decode.catch(() => {}),
             new Promise((resolve) => {
-              setTimeout(resolve, 800);
+              setTimeout(resolve, 300);
             }),
           ]);
         } catch (error) {
@@ -215,12 +209,15 @@
       const hasSound =
         sound === "bell" || sound === "boom" || sound === "whoosh" || /^(?:https?:\/\/|\/)/i.test(sound);
 
+      // SDK 只用于最后关 modal，放在后台异步加载，绝不挡首帧
       let OBR = null;
-      try {
-        OBR = (await import("https://esm.sh/@owlbear-rodeo/sdk@3.1.0")).default;
-      } catch (error) {
-        OBR = null;
-      }
+      void import("https://esm.sh/@owlbear-rodeo/sdk@3.1.0")
+        .then((mod) => {
+          OBR = mod.default;
+        })
+        .catch(() => {
+          OBR = null;
+        });
 
       await waitForBackground();
 
@@ -241,7 +238,7 @@
       let animationDone = hold;
       let audioDone = !hasSound;
 
-      function finish() {
+      async function finish() {
         if (closed) return;
         closed = true;
 
@@ -254,7 +251,10 @@
         }
 
         try {
-          OBR?.modal.close(modalId);
+          const sdk =
+            OBR ||
+            (await import("https://esm.sh/@owlbear-rodeo/sdk@3.1.0")).default;
+          await sdk.modal.close(modalId);
         } catch (error) {
           /* 关不掉也无所谓，下一次播放会先 close */
         }

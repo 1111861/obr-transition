@@ -17,11 +17,10 @@ const MODAL_ID = "com.transition/modal";
 const BASE = "/obr-transition/";
 
 /**
- * 所有预设统一使用的时长（毫秒）。
- * 改这一个数就能调全部预设；设 0 则回落到各预设自己写的 duration。
- * 放在代码里而不是 presets.js，省得每次改文件 + 提交 + 等缓存。
+ * 预设时长统一由 presets.js 的 DURATION_OVERRIDE 控制（单一入口）：
+ *   0     → 各预设使用自己写的 duration
+ *   1100  → 全部统一 1.1 秒
  */
-const PRESET_DURATION_OVERRIDE = 0;
 
 const els = {
   types: [...document.querySelectorAll("button.type")],
@@ -90,6 +89,8 @@ function buildUrl(trigger) {
   if (trigger.text) params.set("text", String(trigger.text));
   if (trigger.image) params.set("image", String(trigger.image));
   if (trigger.preset) params.set("preset", String(trigger.preset));
+  if (trigger.bg) params.set("bg", String(trigger.bg));
+  if (trigger.lc) params.set("lc", String(trigger.lc));
   if (trigger.id) params.set("token", String(trigger.id));
   if (trigger.sound && trigger.sound !== "none") params.set("sound", String(trigger.sound));
   if (typeof trigger.volume === "number") params.set("volume", String(trigger.volume));
@@ -137,13 +138,18 @@ async function openModal(url, token) {
 }
 
 function currentTrigger(extra = {}) {
+  const preset = findPreset(presetId);
+  const imageUrl = els.image.value.trim();
   const trigger = {
     id: makeId(),
     type,
     color,
     text: els.text.value.trim(),
-    image: els.image.value.trim(),
+    image: imageUrl,
     preset: presetId,
+    // 背景直接随触发传过去：转场页不必再加载 presets.js，首帧不再等网络
+    bg: imageUrl ? "" : (preset && preset.background) || "",
+    lc: (preset && preset.label) || "#ffffff",
     sound: effectiveSound(),
     volume,
     audience,
@@ -395,8 +401,8 @@ function applyPreset(id) {
   const preset = findPreset(presetId);
   if (!preset) return;
   type = preset.type;
-  duration = PRESET_DURATION_OVERRIDE || preset.duration;
-  durationTouched = false; // 换预设时回到"用统一时长"
+  duration = preset.duration; // 已在 presets.js 里套用 DURATION_OVERRIDE
+  durationTouched = false; // 换预设时回到预设自己的时长
   color = preset.color;
   els.duration.value = String(duration);
   els.color.value = color;
