@@ -12,6 +12,7 @@ GM 一键向**所有玩家**播放全屏转场：黑场淡入、白闪、圆形�
 | `background.html` / `background.js` | 常驻后台：监听房间元数据里的播放指令，为**本客户端**打开全屏转场 |
 | `action.html` / `action.js` | GM 控制面板：选效果、时长、颜色、文字，播放或本地预览 |
 | `transition.html` | 转场动画页，全屏 modal 的内容，纯 CSS 动画 |
+| `presets.js` | 内置转场预设（纯 CSS 渐变，无外部图片） |
 | `icon.svg` | 图标 |
 
 ---
@@ -46,8 +47,15 @@ GitHub Pages 开启方式：仓库 **Settings → Pages → Deploy from a branch
 1. 点左上角「转场」图标打开面板
 2. 选效果：**黑场淡入 / 白闪 / 圆形收拢 / 卷帘 / 自定义**
    - 自定义：可以填一个全屏图片地址（`https://…`），配合颜色和文字做章节卡；不填图片就等同黑场淡入
-3. 填**文字**（可选，显示在转场中间，比如「第二章」）、调**时长**和**颜色**
-4. 选**范围**：
+3. **预设**（下拉框）：转场图 1–4（GIF 动画）/ 黑场 / 夜幕 / 羊皮纸 / 血色 / 星空 / 雾白
+   - 选预设会把效果、时长、颜色一起带过去；预设可以是**纯 CSS 渐变**，也可以是**图片 / GIF**（GIF 在背景里会自动播放）
+   - 想用预设 + 自己的图片，选「自定义」填图片地址即可（图片优先于预设）
+   - GIF 比转场时长长的，把「时长」调长，或者勾「保持」让它一直播到解除
+4. 填**文字**（可选，显示在转场中间，比如「第二章」）、调**时长**和**颜色**
+5. **音频**：无 / 钟声 / 轰响 / 呼啸（内置，实时合成，不需要文件）/ 自定义音频（填 mp3 地址）
+   - 手机音量旋钮是**音量**，0–100%
+   - 自定义音频地址会写进房间元数据，**所有客户端进房间时预加载**
+6. 选**范围**：
    - **所有人**：包括你自己在内的全场都会看到
    - **仅玩家**：GM 端不播，只有玩家看到（用来“偷偷”切场景）
 5. 勾 **保持画面，直到点「解除保持」**：转场淡入后停住不消失，适合遮住换图过程；GM 点下面的「解除保持」才收起
@@ -64,6 +72,8 @@ GitHub Pages 开启方式：仓库 **Settings → Pages → Deploy from a branch
 - 触发：GM 往 **房间元数据**（`OBR.room.setMetadata`）写一条 `{ id, type, duration, color, text, at }`
 - 接收：所有客户端的后台脚本通过 `OBR.room.onMetadataChange` 收到，各自 `OBR.modal.open({ fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true })`
 - 播放：`transition.html` 用 CSS keyframes 跑动画，**GPU 渲染，60 帧**，播完自己 `OBR.modal.close`
+- 预加载：所有客户端的后台脚本在扩展加载时就 `fetch` 了 `transition.html`、`import` 了 `presets.js`（并把预设里的 `url(...)` 图片提前解码），还会按房间元数据里的音频地址提前 `Audio.load()` + `fetch` 缓存，所以 GM 点播放时走的是缓存，不会现下载
+- 音频：清单里声明了 `autoplay` 权限，转场页才能自动发声；内置音效是 WebAudio 实时合成（无文件、无延迟），自定义音频走 `<audio>`
 - 好处：完全不碰场景物件，不走 `updateItems` 那条每秒十几次的同步通道，所以不会出现“转一下停一下”的问题
 
 ---
@@ -77,6 +87,8 @@ GitHub Pages 开启方式：仓库 **Settings → Pages → Deploy from a branch
 - 时长上限 6 秒（代码里夹紧了，防止误操作锁屏太久）
 - **保持模式没有自动超时**：GM 忘了解除，画面会一直挡着；玩家按 F5 刷新可以先把本地遮罩清掉，或者 GM 再播一次普通转场也会把它顶掉
 - 「仅玩家」模式下 GM 自己看不到画面，验证时用第二个账号或无痕窗口
+- **声音可能被浏览器拦截**：自动播放需要页面有过交互。玩家端如果画面出来了但没声音，让他在枭熊里点一下地图，GM 再播一次即可；GM 端因为是自己点的按钮，一般没问题
+- 内置音效和自定义音频可以随时切换，音量是每个玩家本地统一的值（不随各人设备音量设置走）
 
 ---
 
@@ -85,6 +97,7 @@ GitHub Pages 开启方式：仓库 **Settings → Pages → Deploy from a branch
 | 想改什么 | 改哪里 |
 | --- | --- |
 | 仓库改名 | `manifest.json` 里三处 `/obr-transition/`，以及 `action.js` / `background.js` 里的 `BASE` 常量（**四个地方必须一致**） |
+| 加预设 | `presets.js` 里 `PRESETS` 数组加一项（`id` / `name` / `type` / `duration` / `color` / `label` / `background`），面板下拉框会自动出现，预加载也会自动带上 |
 | 加一种转场 | `transition.html` 里加一段 `@keyframes`，再在 `known` 数组里加名字；`action.html` 里加一个 `<button class="type" data-type="xxx">` |
 | 时长范围 | `action.html` 的 `<input id="duration" min max step>` |
 | 默认时长/颜色 | 同上，改 `value` |

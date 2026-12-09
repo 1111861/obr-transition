@@ -1,4 +1,5 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
+import { PRESETS, findPreset } from "./presets.js";
 
 /**
  * 转场 · 控制面板
@@ -6,18 +7,25 @@ import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
  */
 
 const TRIGGER_KEY = "com.transition/trigger";
+const AUDIO_KEY = "com.transition/audio";
 const MODAL_ID = "com.transition/modal";
 // 枭熊把 URL 接在"域名根"后面解析，必须带仓库前缀（部署在域名根目录时改成 "/"）
 const BASE = "/obr-transition/";
 
 const els = {
   types: [...document.querySelectorAll("button.type")],
+  preset: document.getElementById("preset"),
   imageRow: document.getElementById("imageRow"),
   image: document.getElementById("image"),
   text: document.getElementById("text"),
   duration: document.getElementById("duration"),
   durationOut: document.getElementById("durationOut"),
   color: document.getElementById("color"),
+  sound: document.getElementById("sound"),
+  audioRow: document.getElementById("audioRow"),
+  audio: document.getElementById("audio"),
+  volume: document.getElementById("volume"),
+  volumeOut: document.getElementById("volumeOut"),
   audience: [...document.querySelectorAll(".seg-btn")],
   hold: document.getElementById("hold"),
   play: document.getElementById("play"),
@@ -30,7 +38,16 @@ let type = "fade";
 let duration = Number(els.duration.value);
 let color = els.color.value;
 let audience = "all";
+let presetId = "";
+let sound = "none";
+let volume = Number(els.volume.value) / 100;
 let isGm = false;
+
+function effectiveSound() {
+  if (sound !== "custom") return sound;
+  const url = els.audio.value.trim();
+  return /^https?:\/\//i.test(url) ? url : "none";
+}
 
 function notify(message, variant = "DEFAULT") {
   OBR.notification.show(message, variant).catch(() => {});
@@ -53,6 +70,9 @@ function buildUrl(trigger) {
   });
   if (trigger.text) params.set("text", String(trigger.text));
   if (trigger.image) params.set("image", String(trigger.image));
+  if (trigger.preset) params.set("preset", String(trigger.preset));
+  if (trigger.sound && trigger.sound !== "none") params.set("sound", String(trigger.sound));
+  if (typeof trigger.volume === "number") params.set("volume", String(trigger.volume));
   if (trigger.hold) params.set("hold", "1");
   return `${BASE}transition.html?${params.toString()}`;
 }
@@ -85,6 +105,9 @@ function currentTrigger(extra = {}) {
     color,
     text: els.text.value.trim(),
     image: els.image.value.trim(),
+    preset: presetId,
+    sound: effectiveSound(),
+    volume,
     audience,
     hold: els.hold.checked,
     at: Date.now(),
@@ -138,6 +161,29 @@ function renderDuration() {
   els.durationOut.textContent = `${(duration / 1000).toFixed(1)}s`;
 }
 
+function renderVolume() {
+  els.volumeOut.textContent = `${Math.round(volume * 100)}%`;
+}
+
+function renderAudio() {
+  els.audioRow.classList.toggle("hidden", sound !== "custom");
+}
+
+/**
+ * 把自定义音频地址写进房间元数据：所有客户端（包括刚进房间的）会据此预加载，
+ * 而不是等到播放那一刻才下载。
+ */
+async function publishAudio() {
+  if (!isGm) return;
+  const source = effectiveSound();
+  const url = /^https?:\/\//i.test(source) ? source : "";
+  try {
+    await OBR.room.setMetadata({ [AUDIO_KEY]: url });
+  } catch (error) {
+    /* 没权限就算了，不影响播放 */
+  }
+}
+
 function renderAudience() {
   for (const button of els.audience) {
     button.classList.toggle("active", button.dataset.audience === audience);
@@ -178,12 +224,63 @@ els.hold.addEventListener("change", () => {
   els.duration.disabled = els.hold.checked;
 });
 
+els.sound.addEventListener("change", () => {
+  sound = els.sound.value;
+  renderAudio();
+  void publishAudio();
+});
+
+els.audio.addEventListener("change", () => {
+  void publishAudio();
+});
+
+els.volume.addEventListener("input", () => {
+  volume = Number(els.volume.value) / 100;
+  renderVolume();
+});
+
 els.play.addEventListener("click", () => void play());
 els.preview.addEventListener("click", () => void preview());
 els.clear.addEventListener("click", () => void clear());
 
+function populatePresets() {
+  for (const preset of PRESETS) {
+    const option = document.createElement("option");
+    option.value = preset.id;
+    option.textContent = preset.name;
+    els.preset.appendChild(option);
+  }
+}
+
+function applyPreset(id) {
+  presetId = id || "";
+  const preset = findPreset(presetId);
+  if (!preset) return;
+  type = preset.type;
+  duration = preset.duration;
+  color = preset.color;
+  els.duration.value = String(duration);
+  els.color.value = color;
+  if (preset.text) els.text.value = preset.text;
+  if (preset.sound) {
+    sound = preset.sound;
+    els.sound.value = sound;
+    renderAudio();
+  }
+  renderType();
+  renderDuration();
+}
+
+els.preset.addEventListener("change", () => {
+  applyPreset(els.preset.value);
+});
+
+populatePresets();
+
 renderType();
 renderDuration();
+renderVolume();
+renderAudio();
 renderAudience();
 
 OBR.onReady(async () => {

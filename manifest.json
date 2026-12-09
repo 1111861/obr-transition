@@ -1,16 +1,22 @@
 {
   "name": "转场效果 Transition",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "manifest_version": 1,
   "author": "you",
-  "description": "GM 一键向所有玩家播放全屏转场：黑场淡入淡出、白闪、圆形收拢、卷帘。",
+  "description": "GM 一键向所有玩家播放全屏转场：黑场淡入淡出、白闪、圆形收拢、卷帘，支持预设、保持、自定义图片与音效。",
   "icon": "/obr-transition/icon.svg",
+  "permissions": [
+    {
+      "name": "autoplay",
+      "reason": "播放转场音效（钟声、轰响、呼啸或自定义音频），需要允许自动播放"
+    }
+  ],
   "action": {
     "title": "转场",
     "icon": "/obr-transition/icon.svg",
     "popover": "/obr-transition/action.html",
     "width": 320,
-    "height": 460
+    "height": 560
   },
   "background_url": "/obr-transition/background.html"
 }

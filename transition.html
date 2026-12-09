@@ -17,10 +17,7 @@
       #veil {
         position: fixed;
         inset: 0;
-        background-color: var(--c, #000);
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
+        background: var(--c, #000);
         opacity: 0;
         will-change: opacity, transform, clip-path;
       }
@@ -33,17 +30,16 @@
         justify-content: center;
         text-align: center;
         padding: 6vw;
-        color: #fff;
+        color: var(--label, #fff);
         font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", serif;
         font-size: clamp(22px, 4.2vw, 56px);
         font-weight: 600;
         letter-spacing: 0.18em;
-        text-shadow: 0 4px 30px rgba(0, 0, 0, 0.7);
+        text-shadow: 0 4px 30px rgba(0, 0, 0, 0.45);
         opacity: 0;
-        will-change: opacity;
+        will-change: opacity, transform;
       }
 
-      /* ---- 完整播放（自己进来又出去） ---- */
       @keyframes fade {
         0% { opacity: 0; }
         35% { opacity: 1; }
@@ -72,7 +68,6 @@
         100% { transform: translateX(101%); }
       }
 
-      /* ---- 只进不出（保持模式用） ---- */
       @keyframes fadeIn {
         from { opacity: 0; }
         to { opacity: 1; }
@@ -105,22 +100,37 @@
     <div id="label"></div>
 
     <script type="module">
+      import { findPreset } from "./presets.js";
+
       const params = new URLSearchParams(location.search);
-      const rawType = params.get("type") || "fade";
+      const preset = findPreset(params.get("preset") || "");
+
+      const rawType = params.get("type") || (preset && preset.type) || "fade";
       const type = ["fade", "flash", "iris", "wipe", "custom"].includes(rawType) ? rawType : "fade";
-      const duration = Math.max(300, Math.min(6000, Number(params.get("duration")) || 1200));
-      const color = params.get("color") || (type === "flash" ? "#ffffff" : "#000000");
-      const text = params.get("text") || "";
+      const duration = Math.max(
+        300,
+        Math.min(6000, Number(params.get("duration")) || (preset && preset.duration) || 1200)
+      );
+      const color = params.get("color") || (preset && preset.color) || (type === "flash" ? "#ffffff" : "#000000");
+      const labelColor = (preset && preset.label) || "#ffffff";
+      const text = params.get("text") || (preset && preset.text) || "";
       const image = params.get("image") || "";
       const hold = params.get("hold") === "1";
       const modalId = params.get("id") || "com.transition/modal";
+      const sound = params.get("sound") || (preset && preset.sound) || "none";
+      const volume = Math.min(1, Math.max(0, Number(params.get("volume") ?? 0.7)));
 
       const veil = document.getElementById("veil");
       const label = document.getElementById("label");
 
       document.documentElement.style.setProperty("--c", color);
+      document.documentElement.style.setProperty("--label", labelColor);
+
       if (image) {
-        veil.style.backgroundImage = `url("${image.replace(/"/g, "%22")}")`;
+        // 手动填的图片优先于预设
+        veil.style.background = `#000 url("${image.replace(/"/g, "%22")}") center / cover no-repeat`;
+      } else if (preset && preset.background) {
+        veil.style.background = preset.background;
       }
 
       // 淡入类从 0 开始；圆形/卷帘需要底图本来就"存在"
@@ -135,9 +145,9 @@
         veil.style.animation = `${inName} ${inMs}ms ease-out forwards`;
         if (text) {
           label.textContent = text;
-          label.style.animation = `labelIn ${Math.max(250, inMs * 0.8)}ms ease-out ${
-            Math.round(inMs * 0.35)
-          }ms forwards`;
+          label.style.animation = `labelIn ${Math.max(250, inMs * 0.8)}ms ease-out ${Math.round(
+            inMs * 0.35
+          )}ms forwards`;
         }
       } else {
         veil.style.animation = `${fullName} ${duration}ms ease-in-out forwards`;
@@ -145,6 +155,101 @@
           label.textContent = text;
           label.style.animation = `labelFull ${duration}ms ease-in-out forwards`;
         }
+      }
+
+      /** 内置音效：实时合成，不需要任何音频文件 */
+      function playSynth(kind) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        try {
+          const ctx = new Ctx();
+          if (ctx.state === "suspended") {
+            ctx.resume().catch(() => {});
+          }
+          const now = ctx.currentTime;
+          const master = ctx.createGain();
+          master.gain.value = Math.max(0, volume);
+          master.connect(ctx.destination);
+
+          if (kind === "bell") {
+            [880, 1320, 1760].forEach((freq, index) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.value = freq;
+              gain.gain.setValueAtTime(0.45 / (index + 1), now);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+              osc.connect(gain);
+              gain.connect(master);
+              osc.start(now);
+              osc.stop(now + 1.7);
+            });
+          } else if (kind === "boom") {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(120, now);
+            osc.frequency.exponentialRampToValueAtTime(34, now + 0.8);
+            gain.gain.setValueAtTime(0.9, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+            osc.connect(gain);
+            gain.connect(master);
+            osc.start(now);
+            osc.stop(now + 1.05);
+          } else if (kind === "whoosh") {
+            const length = Math.floor(ctx.sampleRate * 0.8);
+            const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i += 1) {
+              data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+            }
+            const source = ctx.createBufferSource();
+            source.buffer = buffer;
+            const filter = ctx.createBiquadFilter();
+            filter.type = "bandpass";
+            filter.frequency.setValueAtTime(300, now);
+            filter.frequency.exponentialRampToValueAtTime(2400, now + 0.7);
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.6, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+            source.connect(filter);
+            filter.connect(gain);
+            gain.connect(master);
+            source.start(now);
+          }
+
+          setTimeout(() => {
+            try {
+              ctx.close();
+            } catch (error) {
+              /* ignore */
+            }
+          }, 3200);
+        } catch (error) {
+          /* 合成失败就静音 */
+        }
+      }
+
+      /** 自定义音频：走 <audio>，内容已在进房间时预加载 */
+      function playCustom(url) {
+        try {
+          const audio = new Audio(url);
+          audio.volume = Math.max(0, Math.min(1, volume));
+          const promise = audio.play();
+          if (promise && typeof promise.catch === "function") {
+            promise.catch(() => {
+              /* 被自动播放策略拦了就静音，画面照常 */
+            });
+          }
+        } catch (error) {
+          /* ignore */
+        }
+      }
+
+      if (sound === "bell" || sound === "boom" || sound === "whoosh") {
+        playSynth(sound);
+      } else if (/^https?:\/\//i.test(sound)) {
+        playCustom(sound);
       }
 
       let closed = false;
@@ -166,7 +271,6 @@
         }
       }
 
-      // 保持模式不自己关，等 GM 点「解除保持」发 clear 触发
       if (!hold) {
         veil.addEventListener("animationend", finish);
         setTimeout(finish, duration + 1500);

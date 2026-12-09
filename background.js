@@ -13,6 +13,7 @@ import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
  */
 
 const TRIGGER_KEY = "com.transition/trigger";
+const AUDIO_KEY = "com.transition/audio";
 const MODAL_ID = "com.transition/modal";
 // 枭熊把 URL 接在"域名根"后面解析，必须带仓库前缀（部署在域名根目录时改成 "/"）
 const BASE = "/obr-transition/";
@@ -20,6 +21,31 @@ const STALE_MS = 15000;
 
 let lastTriggerId = null;
 let role = null;
+
+/** 预加载过的音频（url -> HTMLAudioElement），避免重复创建 */
+const audioCache = new Map();
+
+/**
+ * 预加载自定义音频：Audio 元素 + HTTP 缓存双管齐下。
+ * 这样播放那一刻是直接从缓存解码，不会现下载。
+ */
+function preloadAudio(url) {
+  if (!url || !/^https?:\/\//i.test(url) || audioCache.has(url)) return;
+  try {
+    const audio = new Audio(url);
+    audio.preload = "auto";
+    audio.volume = 0;
+    audio.load();
+    audioCache.set(url, audio);
+  } catch (error) {
+    /* 创建失败不影响功能 */
+  }
+  try {
+    void fetch(url, { cache: "force-cache" });
+  } catch (error) {
+    /* fetch 失败（比如跨域）也不影响 <audio> 自己加载 */
+  }
+}
 
 OBR.onReady(async () => {
   try {
@@ -34,9 +60,41 @@ OBR.onReady(async () => {
   } catch (error) {
     /* 读不到就只靠 onChange */
   }
+
+  void warmUp();
 });
 
+/**
+ * 预加载：玩家一进房间（扩展加载时）就把转场页和预设模块拉进浏览器缓存，
+ * 这样 GM 点播放时是"秒开"，不是临时下载。
+ */
+async function warmUp() {
+  try {
+    await fetch(`${BASE}transition.html`, { cache: "force-cache" });
+  } catch (error) {
+    /* 预热失败不影响功能 */
+  }
+  try {
+    const mod = await import(`${BASE}presets.js`);
+    for (const preset of mod.PRESETS || []) {
+      // 如果以后预设里用了 url(...) 背景图，这里提前解码好
+      const source = String(preset.background || "");
+      const match = source.match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
+      if (match) {
+        const img = new Image();
+        img.src = match[1];
+      }
+    }
+  } catch (error) {
+    /* 预热失败不影响功能 */
+  }
+}
+
 function handle(metadata) {
+  // 先把自定义音频预热（GM 选过一次之后，所有客户端进房间就会加载它）
+  const audio = metadata?.[AUDIO_KEY];
+  if (typeof audio === "string") preloadAudio(audio);
+
   const trigger = metadata?.[TRIGGER_KEY];
   if (!trigger || typeof trigger !== "object" || !trigger.id) return;
   if (trigger.id === lastTriggerId) return;
@@ -66,6 +124,9 @@ function buildUrl(trigger) {
   });
   if (trigger.text) params.set("text", String(trigger.text));
   if (trigger.image) params.set("image", String(trigger.image));
+  if (trigger.preset) params.set("preset", String(trigger.preset));
+  if (trigger.sound && trigger.sound !== "none") params.set("sound", String(trigger.sound));
+  if (typeof trigger.volume === "number") params.set("volume", String(trigger.volume));
   if (trigger.hold) params.set("hold", "1");
   return `${BASE}transition.html?${params.toString()}`;
 }

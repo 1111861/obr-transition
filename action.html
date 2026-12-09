@@ -152,6 +152,18 @@
         background: transparent;
       }
 
+      select {
+        flex: 1;
+        min-width: 0;
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        color: var(--fg);
+        padding: 7px 9px;
+        font-family: inherit;
+        font-size: 13px;
+      }
+
       output {
         min-width: 58px;
         text-align: right;
@@ -224,6 +236,12 @@
     </div>
 
     <div class="card">
+      <div class="row">
+        <label for="preset">预设</label>
+        <select id="preset">
+          <option value="">不用预设（自定义）</option>
+        </select>
+      </div>
       <div class="row hidden" id="imageRow">
         <label for="image">图片</label>
         <input id="image" type="url" placeholder="https://… 全屏图片地址（可留空）" />
@@ -244,6 +262,25 @@
           <button class="seg-btn active" data-audience="all">所有人</button>
           <button class="seg-btn" data-audience="players">仅玩家</button>
         </div>
+      </div>
+      <div class="row">
+        <label for="sound">音频</label>
+        <select id="sound">
+          <option value="none">无</option>
+          <option value="bell">钟声</option>
+          <option value="boom">轰响</option>
+          <option value="whoosh">呼啸</option>
+          <option value="custom">自定义音频</option>
+        </select>
+      </div>
+      <div class="row hidden" id="audioRow">
+        <label for="audio">地址</label>
+        <input id="audio" type="url" placeholder="https://…mp3（进房间时预加载）" />
+      </div>
+      <div class="row">
+        <label for="volume">音量</label>
+        <input id="volume" type="range" min="0" max="100" step="5" value="70" />
+        <output id="volumeOut">70%</output>
       </div>
       <label class="check">
         <input id="hold" type="checkbox" />
