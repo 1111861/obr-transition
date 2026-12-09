@@ -17,7 +17,10 @@
       #veil {
         position: fixed;
         inset: 0;
-        background: var(--c, #000);
+        background-color: var(--c, #000);
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
         opacity: 0;
         will-change: opacity, transform, clip-path;
       }
@@ -35,97 +38,65 @@
         font-size: clamp(22px, 4.2vw, 56px);
         font-weight: 600;
         letter-spacing: 0.18em;
-        text-shadow: 0 4px 30px rgba(0, 0, 0, 0.65);
+        text-shadow: 0 4px 30px rgba(0, 0, 0, 0.7);
         opacity: 0;
         will-change: opacity;
       }
 
-      /* 黑场：淡入 → 停留 → 淡出 */
+      /* ---- 完整播放（自己进来又出去） ---- */
       @keyframes fade {
-        0% {
-          opacity: 0;
-        }
-        35% {
-          opacity: 1;
-        }
-        65% {
-          opacity: 1;
-        }
-        100% {
-          opacity: 0;
-        }
+        0% { opacity: 0; }
+        35% { opacity: 1; }
+        65% { opacity: 1; }
+        100% { opacity: 0; }
       }
 
-      /* 白闪：快速过一下 */
       @keyframes flash {
-        0% {
-          opacity: 0;
-        }
-        12% {
-          opacity: 1;
-        }
-        38% {
-          opacity: 1;
-        }
-        100% {
-          opacity: 0;
-        }
+        0% { opacity: 0; }
+        12% { opacity: 1; }
+        38% { opacity: 1; }
+        100% { opacity: 0; }
       }
 
-      /* 圆形收拢：从边缘收到中心，再放开 */
       @keyframes iris {
-        0% {
-          opacity: 1;
-          clip-path: circle(150% at 50% 50%);
-        }
-        40% {
-          opacity: 1;
-          clip-path: circle(0% at 50% 50%);
-        }
-        60% {
-          opacity: 1;
-          clip-path: circle(0% at 50% 50%);
-        }
-        100% {
-          opacity: 1;
-          clip-path: circle(150% at 50% 50%);
-        }
+        0% { clip-path: circle(150% at 50% 50%); }
+        40% { clip-path: circle(0% at 50% 50%); }
+        60% { clip-path: circle(0% at 50% 50%); }
+        100% { clip-path: circle(150% at 50% 50%); }
       }
 
-      /* 卷帘：从左侧推入，停留，再从右侧推出 */
       @keyframes wipe {
-        0% {
-          opacity: 1;
-          transform: translateX(-101%);
-        }
-        40% {
-          opacity: 1;
-          transform: translateX(0);
-        }
-        60% {
-          opacity: 1;
-          transform: translateX(0);
-        }
-        100% {
-          opacity: 1;
-          transform: translateX(101%);
-        }
+        0% { transform: translateX(-101%); }
+        40% { transform: translateX(0); }
+        60% { transform: translateX(0); }
+        100% { transform: translateX(101%); }
       }
 
-      /* 文字：在遮罩停留期间显现 */
-      @keyframes label {
-        0%,
-        30% {
-          opacity: 0;
-        }
-        45%,
-        60% {
-          opacity: 1;
-        }
-        75%,
-        100% {
-          opacity: 0;
-        }
+      /* ---- 只进不出（保持模式用） ---- */
+      @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
+      @keyframes irisIn {
+        from { clip-path: circle(150% at 50% 50%); }
+        to { clip-path: circle(0% at 50% 50%); }
+      }
+
+      @keyframes wipeIn {
+        from { transform: translateX(-101%); }
+        to { transform: translateX(0); }
+      }
+
+      @keyframes labelIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      @keyframes labelFull {
+        0%, 30% { opacity: 0; }
+        45%, 60% { opacity: 1; }
+        75%, 100% { opacity: 0; }
       }
     </style>
   </head>
@@ -135,25 +106,45 @@
 
     <script type="module">
       const params = new URLSearchParams(location.search);
-      const type = params.get("type") || "fade";
+      const rawType = params.get("type") || "fade";
+      const type = ["fade", "flash", "iris", "wipe", "custom"].includes(rawType) ? rawType : "fade";
       const duration = Math.max(300, Math.min(6000, Number(params.get("duration")) || 1200));
       const color = params.get("color") || (type === "flash" ? "#ffffff" : "#000000");
       const text = params.get("text") || "";
+      const image = params.get("image") || "";
+      const hold = params.get("hold") === "1";
       const modalId = params.get("id") || "com.transition/modal";
 
       const veil = document.getElementById("veil");
       const label = document.getElementById("label");
 
       document.documentElement.style.setProperty("--c", color);
+      if (image) {
+        veil.style.backgroundImage = `url("${image.replace(/"/g, "%22")}")`;
+      }
 
-      const known = ["fade", "flash", "iris", "wipe"];
-      const animation = known.includes(type) ? type : "fade";
+      // 淡入类从 0 开始；圆形/卷帘需要底图本来就"存在"
+      const startsInvisible = type === "fade" || type === "flash" || type === "custom";
+      veil.style.opacity = startsInvisible ? "0" : "1";
 
-      veil.style.animation = `${animation} ${duration}ms ease-in-out forwards`;
+      const fullName = type === "custom" ? "fade" : type;
+      const inName = type === "iris" ? "irisIn" : type === "wipe" ? "wipeIn" : "fadeIn";
 
-      if (text) {
-        label.textContent = text;
-        label.style.animation = `label ${duration}ms ease-in-out forwards`;
+      if (hold) {
+        const inMs = Math.max(250, Math.round(duration * 0.5));
+        veil.style.animation = `${inName} ${inMs}ms ease-out forwards`;
+        if (text) {
+          label.textContent = text;
+          label.style.animation = `labelIn ${Math.max(250, inMs * 0.8)}ms ease-out ${
+            Math.round(inMs * 0.35)
+          }ms forwards`;
+        }
+      } else {
+        veil.style.animation = `${fullName} ${duration}ms ease-in-out forwards`;
+        if (text) {
+          label.textContent = text;
+          label.style.animation = `labelFull ${duration}ms ease-in-out forwards`;
+        }
       }
 
       let closed = false;
@@ -175,9 +166,11 @@
         }
       }
 
-      veil.addEventListener("animationend", finish);
-      // 兜底：动画事件没触发（比如标签页被挂起）也要收起遮罩
-      setTimeout(finish, duration + 1500);
+      // 保持模式不自己关，等 GM 点「解除保持」发 clear 触发
+      if (!hold) {
+        veil.addEventListener("animationend", finish);
+        setTimeout(finish, duration + 1500);
+      }
     </script>
   </body>
 </html>

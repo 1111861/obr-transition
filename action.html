@@ -89,7 +89,6 @@
       button.type.active {
         border-color: var(--primary);
         background: rgba(187, 134, 252, 0.18);
-        color: var(--fg);
       }
 
       button.play {
@@ -122,6 +121,7 @@
       .row label {
         color: var(--fg-dim);
         white-space: nowrap;
+        min-width: 28px;
       }
 
       input[type="range"] {
@@ -130,7 +130,8 @@
         accent-color: var(--primary);
       }
 
-      input[type="text"] {
+      input[type="text"],
+      input[type="url"] {
         flex: 1;
         min-width: 0;
         background: rgba(0, 0, 0, 0.3);
@@ -155,7 +156,45 @@
         min-width: 58px;
         text-align: right;
         font-variant-numeric: tabular-nums;
-        color: var(--fg);
+      }
+
+      .seg {
+        display: flex;
+        flex: 1;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .seg button {
+        flex: 1;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        padding: 7px 8px;
+        font-size: 12px;
+      }
+
+      .seg button + button {
+        border-left: 1px solid var(--line);
+      }
+
+      .seg button.active {
+        background: rgba(187, 134, 252, 0.22);
+        font-weight: 600;
+      }
+
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--fg-dim);
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .check input {
+        accent-color: var(--primary);
       }
 
       .status {
@@ -166,20 +205,33 @@
         font-size: 12px;
         line-height: 1.5;
       }
+
+      .hidden {
+        display: none;
+      }
     </style>
   </head>
   <body>
     <h1><span class="dot"></span>转场</h1>
-    <p class="hint">选一个效果，点「播放给所有人」——房间里每个玩家都会看到全屏转场。</p>
+    <p class="hint">选效果 → 选范围和时长 → 播放。房间里所有人（或仅玩家）同时看到全屏转场。</p>
 
     <div class="types">
       <button class="type active" data-type="fade">黑场淡入</button>
       <button class="type" data-type="flash">白闪</button>
       <button class="type" data-type="iris">圆形收拢</button>
       <button class="type" data-type="wipe">卷帘</button>
+      <button class="type" data-type="custom">自定义</button>
     </div>
 
     <div class="card">
+      <div class="row hidden" id="imageRow">
+        <label for="image">图片</label>
+        <input id="image" type="url" placeholder="https://… 全屏图片地址（可留空）" />
+      </div>
+      <div class="row">
+        <label for="text">文字</label>
+        <input id="text" type="text" placeholder="可选：转场中间的文字，如「第二章」" />
+      </div>
       <div class="row">
         <label for="duration">时长</label>
         <input id="duration" type="range" min="400" max="3000" step="100" value="1200" />
@@ -188,12 +240,22 @@
       <div class="row">
         <label for="color">颜色</label>
         <input id="color" type="color" value="#000000" />
-        <input id="text" type="text" placeholder="可选：转场中间的文字，如「第二章」" />
+        <div class="seg" id="audience">
+          <button class="seg-btn active" data-audience="all">所有人</button>
+          <button class="seg-btn" data-audience="players">仅玩家</button>
+        </div>
       </div>
+      <label class="check">
+        <input id="hold" type="checkbox" />
+        保持画面，直到点「解除保持」
+      </label>
     </div>
 
     <button id="play" class="play">播放给所有人</button>
-    <button id="preview">仅自己预览</button>
+    <div class="row">
+      <button id="preview" style="flex: 1">仅自己预览</button>
+      <button id="clear" style="flex: 1">解除保持</button>
+    </div>
 
     <p id="status" class="status">—</p>
 

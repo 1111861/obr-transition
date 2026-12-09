@@ -3,58 +3,83 @@ import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3.1.0";
 /**
  * 转场 · 后台
  * ------------------------------------------------------------
- * GM 在房间里写一条 room metadata（含唯一 id），所有客户端都收到 onChange，
- * 各自打开一个 fullScreen 的 modal，用 CSS 动画播放转场。
+ * GM 往房间元数据写一条触发，所有客户端收到后各自打开 fullScreen modal，
+ * 用本地 CSS 动画播放，不走场景物件的同步通道。
  *
- * 这样每个玩家看到的是本地 60 帧 CSS 动画，完全不依赖物件更新同步，
- * 也就不受 updateItems 那个每秒十几次的广播节奏限制。
+ * 支持：
+ *  - audience: "all" | "players"（"players" 时 GM 自己不播）
+ *  - hold: true 保持画面，直到收到 type:"clear" 的触发
+ *  - image: 自定义全屏图片
  */
 
 const TRIGGER_KEY = "com.transition/trigger";
 const MODAL_ID = "com.transition/modal";
-// 枭熊把 URL 接在"域名根"后面解析，不会按文件所在目录解析。
-// 所以这里必须写成带仓库前缀的绝对路径（部署在域名根目录时改成 "/"）。
+// 枭熊把 URL 接在"域名根"后面解析，必须带仓库前缀（部署在域名根目录时改成 "/"）
 const BASE = "/obr-transition/";
-const STALE_MS = 15000; // 超过 15 秒的触发不重播（避免新加入的人看到旧转场）
+const STALE_MS = 15000;
 
-let lastPlayedId = null;
+let lastTriggerId = null;
+let role = null;
 
-OBR.onReady(() => {
-  OBR.room.onMetadataChange((metadata) => {
-    const trigger = metadata?.[TRIGGER_KEY];
-    if (!trigger || typeof trigger !== "object") return;
-    if (!trigger.id || trigger.id === lastPlayedId) return;
+OBR.onReady(async () => {
+  try {
+    role = await OBR.player.getRole();
+  } catch (error) {
+    role = null;
+  }
 
-    lastPlayedId = trigger.id;
-    if (Date.now() - Number(trigger.at || 0) > STALE_MS) return;
-
-    void play(trigger);
-  });
+  OBR.room.onMetadataChange(handle);
+  try {
+    handle(await OBR.room.getMetadata());
+  } catch (error) {
+    /* 读不到就只靠 onChange */
+  }
 });
 
+function handle(metadata) {
+  const trigger = metadata?.[TRIGGER_KEY];
+  if (!trigger || typeof trigger !== "object" || !trigger.id) return;
+  if (trigger.id === lastTriggerId) return;
+
+  lastTriggerId = trigger.id;
+
+  if (trigger.type === "clear") {
+    void closeModal();
+    return;
+  }
+
+  // 拒绝重播很久以前的触发（比如刚进房间）
+  if (Date.now() - Number(trigger.at || 0) > STALE_MS) return;
+
+  // 「仅玩家」：GM 端不播
+  if (trigger.audience === "players" && role === "GM") return;
+
+  void play(trigger);
+}
+
 function buildUrl(trigger) {
-  const type = String(trigger.type || "fade");
-  const duration = Math.max(300, Math.min(6000, Number(trigger.duration) || 1200));
-  const color = String(trigger.color || "#000000");
-  const text = String(trigger.text || "");
   const params = new URLSearchParams({
-    type,
-    duration: String(duration),
-    color,
+    type: String(trigger.type || "fade"),
+    duration: String(trigger.duration || 1200),
+    color: String(trigger.color || "#000000"),
     id: MODAL_ID,
   });
-  if (text) params.set("text", text);
+  if (trigger.text) params.set("text", String(trigger.text));
+  if (trigger.image) params.set("image", String(trigger.image));
+  if (trigger.hold) params.set("hold", "1");
   return `${BASE}transition.html?${params.toString()}`;
 }
 
-async function play(trigger) {
-  // 先关掉可能还在播的上一次
+async function closeModal() {
   try {
     await OBR.modal.close(MODAL_ID);
   } catch (error) {
-    /* 没有打开的 modal 时会报错，忽略 */
+    /* 没有打开中的 modal 会报错，忽略 */
   }
+}
 
+async function play(trigger) {
+  await closeModal();
   try {
     await OBR.modal.open({
       id: MODAL_ID,
@@ -65,6 +90,6 @@ async function play(trigger) {
       disablePointerEvents: true,
     });
   } catch (error) {
-    /* 打不开就算了，不要影响别的功能 */
+    /* 打不开就算了 */
   }
 }
