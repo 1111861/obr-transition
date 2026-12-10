@@ -423,6 +423,43 @@ renderVolume();
 renderAudio();
 renderAudience();
 
+/**
+ * 一次性清理：早期版本会往非图片物品的 phase 数据里写 imageData: null，
+ * 而枭熊的元数据清洗遇到 null 会抛
+ * "TypeError: Cannot convert undefined or null to object"。
+ * 这里把这类 null 字段删掉（只删值为 null 的 imageData，不动其它数据）。
+ */
+async function cleanupNullImageData() {
+  try {
+    const items = await OBR.scene.items.getItems();
+    const ids = [];
+    for (const item of items) {
+      const metadata = item.metadata || {};
+      for (const [key, value] of Object.entries(metadata)) {
+        if (!/\/phase\d+$/.test(key)) continue;
+        if (value && typeof value === "object" && "imageData" in value && value.imageData === null) {
+          ids.push(item.id);
+          break;
+        }
+      }
+    }
+    if (ids.length === 0) return;
+    await OBR.scene.items.updateItems(ids, (drafts) => {
+      for (const item of drafts) {
+        const metadata = item.metadata || {};
+        for (const [key, value] of Object.entries(metadata)) {
+          if (!/\/phase\d+$/.test(key)) continue;
+          if (value && typeof value === "object" && value.imageData === null) {
+            delete value.imageData;
+          }
+        }
+      }
+    });
+  } catch (error) {
+    /* 清理失败不影响使用 */
+  }
+}
+
 OBR.onReady(async () => {
   try {
     isGm = (await OBR.player.getRole()) === "GM";
@@ -436,7 +473,10 @@ OBR.onReady(async () => {
 
   try {
     const ready = await OBR.scene.isReady();
-    if (ready) await refreshAutomations();
+     if (ready) {
+      await refreshAutomations();
+      if (isGm) await cleanupNullImageData();
+    }
   } catch (error) {
     /* 没打开场景时保持空列表 */
   }
