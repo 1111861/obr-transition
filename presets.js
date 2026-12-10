@@ -27,7 +27,7 @@ const RAW_PRESETS = [
     color: "#000000",
     label: "#ffffff",
     background:
-      '#000 url("https://pic1.imgdb.cn/i/035BsY1fWdbwS31gNjLpZH.gif") center / cover no-repeat',
+      '#000 url("/obr-transition/凭座的忧郁.gif") center / cover no-repeat',
     text: "",
   },
   {
@@ -38,18 +38,18 @@ const RAW_PRESETS = [
     color: "#000000",
     label: "#ffffff",
     background:
-      '#000 url("https://pic1.imgdb.cn/i/035BsY1sao4OowfHEdMDAq.gif") center / cover no-repeat',
+      '#000 url("/obr-transition/不幸.gif") center / cover no-repeat',
     text: "",
   },
   {
     id: "art3",
     name: "财祸「Pluck Pigeon」",
     type: "fade",
-    duration: 1300,
+    duration: 1000,
     color: "#000000",
     label: "#ffffff",
     background:
-      '#000 url("https://pic1.imgdb.cn/i/035BsY1cVU9hz6RcfovMsV.gif") center / cover no-repeat',
+      '#000 url("/obr-transition/财祸.gif") center / cover no-repeat',
     text: "",
   },
   {
@@ -60,7 +60,7 @@ const RAW_PRESETS = [
     color: "#000000",
     label: "#ffffff",
     background:
-      '#000 url("https://pic1.imgdb.cn/i/035BsY1XF1BzYsZLFQUIiq.gif") center / cover no-repeat',
+      '#000 url("/obr-transition/贫符.gif") center / cover no-repeat',
     text: "",
   },
   {
@@ -71,7 +71,7 @@ const RAW_PRESETS = [
     color: "#000000",
     label: "#ffffff",
     background:
-      '#000 url("https://pic1.imgdb.cn/i/035BsY4JaRNvwscK37uIuw.gif") center / cover no-repeat',
+      '#000 url("/obr-transition/极凶极恶不幸神.gif") center / cover no-repeat',
     text: "",
   },
   {
