@@ -308,6 +308,11 @@
         <select id="phase"></select>
         <span class="hint" id="phaseHint">—</span>
       </div>
+      <div class="row">
+        <label for="phaseDelay">延迟</label>
+        <input id="phaseDelay" type="number" min="0" max="15" step="0.5" value="0" />
+        <span class="hint">秒（转场开始后再过这么多秒才切阶段）</span>
+      </div>
     </div>
 
     <button id="play" class="play">播放给所有人</button>

@@ -41,6 +41,7 @@ const els = {
   automation: document.getElementById("automation"),
   phase: document.getElementById("phase"),
   phaseHint: document.getElementById("phaseHint"),
+  phaseDelay: document.getElementById("phaseDelay"),
   reloadAutomations: document.getElementById("reloadAutomations"),
   hold: document.getElementById("hold"),
   play: document.getElementById("play"),
@@ -58,6 +59,8 @@ let sound = "none";
 let volume = Number(els.volume.value) / 100;
 let isGm = false;
 let lastPlayAt = 0;
+/** 延迟切阶段的定时器（新一次播放会取消上一次未执行的切换） */
+let pendingPhaseTimer = null;
 /** 用户有没有手动拖过时长滑条：没拖过就让预设自己的 duration 生效 */
 let durationTouched = false;
 
@@ -167,22 +170,44 @@ async function play() {
   if (now - lastPlayAt < 400) return;
   lastPlayAt = now;
 
-  // 先切 Phases Automated 的阶段，再放转场（转场盖住切换过程更自然）
-  const automationId = els.automation.value;
-  if (automationId) {
-    try {
-      await switchToPhase(automationId, Number(els.phase.value) || 1);
-      await refreshAutomations();
-    } catch (error) {
-      notify(error?.message || "阶段切换失败", "WARNING");
-    }
-  }
-
+  // ① 先广播转场：立刻盖住屏幕
   try {
     await OBR.room.setMetadata({ [TRIGGER_KEY]: currentTrigger() });
   } catch (error) {
     notify("广播失败（可能没有权限）", "ERROR");
+    return;
   }
+
+  // ② 再按「延迟」切 Phases Automated 的阶段
+  const automationId = els.automation.value;
+  if (!automationId) return;
+
+  const targetPhase = Number(els.phase.value) || 1;
+  const delaySeconds = Math.max(0, Math.min(15, Number(els.phaseDelay.value) || 0));
+
+  if (pendingPhaseTimer !== null) {
+    clearTimeout(pendingPhaseTimer);
+    pendingPhaseTimer = null;
+  }
+
+  const runSwitch = async () => {
+    try {
+      await switchToPhase(automationId, targetPhase);
+      await refreshAutomations();
+    } catch (error) {
+      notify(error?.message || "阶段切换失败", "WARNING");
+    }
+  };
+
+  if (delaySeconds <= 0) {
+    await runSwitch();
+    return;
+  }
+
+  pendingPhaseTimer = setTimeout(() => {
+    pendingPhaseTimer = null;
+    void runSwitch();
+  }, Math.round(delaySeconds * 1000));
 }
 
 async function preview() {
@@ -199,6 +224,13 @@ async function clear() {
     notify("只有 GM 能解除", "WARNING");
     return;
   }
+
+  // 解除时取消还没执行的延迟切换
+  if (pendingPhaseTimer !== null) {
+    clearTimeout(pendingPhaseTimer);
+    pendingPhaseTimer = null;
+  }
+
   try {
     await OBR.room.setMetadata({
       [TRIGGER_KEY]: { id: makeId(), type: "clear", at: Date.now() },
@@ -444,6 +476,7 @@ async function cleanupNullImageData() {
       }
     }
     if (ids.length === 0) return;
+
     await OBR.scene.items.updateItems(ids, (drafts) => {
       for (const item of drafts) {
         const metadata = item.metadata || {};
@@ -473,7 +506,7 @@ OBR.onReady(async () => {
 
   try {
     const ready = await OBR.scene.isReady();
-     if (ready) {
+    if (ready) {
       await refreshAutomations();
       if (isGm) await cleanupNullImageData();
     }
