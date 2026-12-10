@@ -81,10 +81,11 @@ function applyPhase(item, automation, pluginId, phase) {
   ) {
     if (typeof stored.imageUrl === "string") {
       next.imageUrl = stored.imageUrl;
-    } else {
-      next.imageData = isImageItem(item) ? { content: item.image, grid: item.grid } : null;
+     changed = true;
+    } else if (isImageItem(item)) {
+      next.imageData = { content: item.image, grid: item.grid };
+      changed = true;
     }
-    changed = true;
   }
 
   // 只有真的补了字段才写回，避免无意义地触碰元数据
